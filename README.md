@@ -6,6 +6,10 @@ A Modbus RTU and ASCII master for Windows: read, set up and test sensors and oth
 
 The program and its built-in manual are in **English, Latvian and German**. More languages can be added with a text file.
 
+![Three real sensors on one line](docs/three-sensors.png)
+
+*Three real sensors on one RS-485 line: two THM-V6 and one M701.*
+
 ![Two sensors read at the same time](docs/sensors.png)
 
 *Two sensors at the same time, with simulated values.*
