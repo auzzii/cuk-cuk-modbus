@@ -8,7 +8,11 @@ The program and its built-in manual are in **English, Latvian and German**. More
 
 ![Two sensors read at the same time](docs/sensors.png)
 
-*The picture shows simulated values.*
+*Two sensors at the same time, with simulated values.*
+
+![Seven values of an M701 air quality sensor](docs/read-write.png)
+
+*The tab "Read / write" with a real M701 air quality sensor.*
 
 ## What it does
 
