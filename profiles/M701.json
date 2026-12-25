@@ -1,0 +1,76 @@
+{
+  "type": "cuk-cuk-modbus-profile",
+  "version": 1,
+  "profile": {
+    "name": "M701",
+    "notes": "7-in-1 air sensor (M701 / M701B). Needs 5 V, up to 500 mA, and 2 minutes of warm-up. The ID (1-7) is set with the DIP switch on the board; switch the power off and on afterwards. Read at most every 0.5 s.",
+    "ascii": false,
+    "baud": 9600,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1,
+    "id": 1,
+    "function": 3,
+    "first_register": 40002,
+    "offset": 40000,
+    "count": 7,
+    "timeout": 2.0,
+    "interval": 2.0,
+    "high_byte_first": true,
+    "high_word_first": true,
+    "rows": [
+      {
+        "format": "U16",
+        "scale": 1.0,
+        "note": "CO2",
+        "unit": "ppm"
+      },
+      {
+        "format": "U16",
+        "scale": 1.0,
+        "note": "CH2O",
+        "unit": "µg/m³"
+      },
+      {
+        "format": "U16",
+        "scale": 1.0,
+        "note": "TVOC",
+        "unit": "µg/m³"
+      },
+      {
+        "format": "U16",
+        "scale": 1.0,
+        "note": "PM2.5",
+        "unit": "µg/m³"
+      },
+      {
+        "format": "U16",
+        "scale": 1.0,
+        "note": "PM10",
+        "unit": "µg/m³"
+      },
+      {
+        "format": "I16",
+        "scale": 0.1,
+        "note": "Temperature",
+        "unit": "°C"
+      },
+      {
+        "format": "I16",
+        "scale": 0.1,
+        "note": "Humidity",
+        "unit": "%"
+      }
+    ],
+    "commands": [
+      {
+        "name": "M701 all values (ID 1)",
+        "hex": "01 03 00 02 00 07"
+      },
+      {
+        "name": "M701 temperature and humidity (ID 1)",
+        "hex": "01 03 00 0C 00 02"
+      }
+    ]
+  }
+}

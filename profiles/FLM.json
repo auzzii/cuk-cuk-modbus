@@ -1,0 +1,195 @@
+{
+  "type": "cuk-cuk-modbus-profile",
+  "version": 1,
+  "profile": {
+    "name": "FLM",
+    "device": "FLM",
+    "notes": "FLM heat pump, ID 1. It gives at most 8 values at a time, so the program reads it in several steps.",
+    "ascii": false,
+    "baud": 9600,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1,
+    "id": 1,
+    "offset": 40000,
+    "timeout": 2.0,
+    "interval": 2.0,
+    "high_byte_first": true,
+    "high_word_first": true,
+    "commands": [],
+    "address_register": null,
+    "address_function": 6,
+    "parts": [
+      {
+        "name": "Temperatures",
+        "function": 3,
+        "first_register": 40200,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 0.5, "note": "External coil", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Exhaust gas", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Ambient", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Return gas", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "EVI inlet", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "EVI outlet", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Internal coil", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Water inlet", "unit": "°C" }
+        ]
+      },
+      {
+        "name": "Water and room",
+        "function": 3,
+        "first_register": 40208,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 0.5, "note": "Water temperature", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Domestic hot water", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Hot water pipe", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Room", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Solar", "unit": "°C" },
+          { "format": "I16", "scale": 1.0, "note": "Outer water flow", "unit": "L/min" },
+          { "format": "I16", "scale": 1.0, "note": "Inner water flow", "unit": "L/min" },
+          { "format": "I16", "scale": 0.5, "note": "Overheat, main valve", "unit": "°C" }
+        ]
+      },
+      {
+        "name": "Pressure and switches",
+        "function": 3,
+        "first_register": 40216,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 0.5, "note": "Overheat, injection valve", "unit": "°C" },
+          { "format": "I16", "scale": 0.1, "note": "High pressure", "unit": "MPa" },
+          { "format": "I16", "scale": 0.1, "note": "Low pressure", "unit": "MPa" },
+          { "format": "I16", "scale": 1.0, "note": "High pressure switch", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Low pressure switch", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Temperature control switch", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Inner water flow switch", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Outer water flow switch", "unit": "" }
+        ]
+      },
+      {
+        "name": "State",
+        "function": 3,
+        "first_register": 40224,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 1.0, "note": "Cooling switch", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Heating switch", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Phase sequence OK", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Defrosting", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Sterilizing", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Antifreeze", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Compressor", "unit": "Hz" },
+          { "format": "I16", "scale": 1.0, "note": "Outdoor fan 1", "unit": "" }
+        ]
+      },
+      {
+        "name": "Fan and pumps",
+        "function": 3,
+        "first_register": 40232,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 1.0, "note": "Outdoor fan 2", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Water pump 1", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Water pump 2", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Water pump 3", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Water pump 4", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Water pump 5", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Bypass valve", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "EVI solenoid valve", "unit": "" }
+        ]
+      },
+      {
+        "name": "Valves and heaters",
+        "function": 3,
+        "first_register": 40240,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 1.0, "note": "Four-way valve", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "AC electric heating", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Hot water electric heating", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Crankshaft heater", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Three-way valve 1", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Three-way valve 2", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Three-way valve 3", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Main expansion valve", "unit": "" }
+        ]
+      },
+      {
+        "name": "Compressor",
+        "function": 3,
+        "first_register": 40248,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 1.0, "note": "Injection valve opening", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Compressor starts", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Compressor running time", "unit": "h" },
+          { "format": "I16", "scale": 1.0, "note": "Mode (0 cool, 1 heat, 2 DHW)", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Defrost count", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Target frequency", "unit": "Hz" },
+          { "format": "I16", "scale": 0.1, "note": "Input current", "unit": "A" },
+          { "format": "I16", "scale": 0.5, "note": "Outdoor module", "unit": "°C" }
+        ]
+      },
+      {
+        "name": "Service 1",
+        "function": 3,
+        "first_register": 40256,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 1.0, "note": "Inverter code 1", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Inverter code 2", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Inverter code 3", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Compressor error code", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "IPM fan", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Tc", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Ts", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "P", "unit": "" }
+        ]
+      },
+      {
+        "name": "Service 2",
+        "function": 3,
+        "first_register": 40264,
+        "count": 4,
+        "rows": [
+          { "format": "I16", "scale": 1.0, "note": "Main board version", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Driver module version", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Chassis electric heating", "unit": "" },
+          { "format": "I16", "scale": 0.5, "note": "Ground source inlet", "unit": "°C" }
+        ]
+      },
+      {
+        "name": "Errors",
+        "function": 3,
+        "first_register": 40140,
+        "count": 6,
+        "rows": [
+          { "format": "Bin", "scale": 1.0, "note": "E1-E16", "unit": "" },
+          { "format": "Bin", "scale": 1.0, "note": "E17-E32", "unit": "" },
+          { "format": "Bin", "scale": 1.0, "note": "E33-E48", "unit": "" },
+          { "format": "Bin", "scale": 1.0, "note": "E49-E64", "unit": "" },
+          { "format": "Bin", "scale": 1.0, "note": "Register 144", "unit": "" },
+          { "format": "Bin", "scale": 1.0, "note": "Register 145", "unit": "" }
+        ]
+      },
+      {
+        "name": "Settings",
+        "function": 3,
+        "first_register": 40000,
+        "count": 8,
+        "rows": [
+          { "format": "I16", "scale": 1.0, "note": "On (1) / off (0)", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Mode (0-4)", "unit": "" },
+          { "format": "I16", "scale": 1.0, "note": "Heating target", "unit": "°C" },
+          { "format": "I16", "scale": 1.0, "note": "Cooling target", "unit": "°C" },
+          { "format": "I16", "scale": 1.0, "note": "Hot water target", "unit": "°C" },
+          { "format": "I16", "scale": 1.0, "note": "Indoor target", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "AC water difference", "unit": "°C" },
+          { "format": "I16", "scale": 0.5, "note": "Hot water difference", "unit": "°C" }
+        ]
+      }
+    ]
+  }
+}

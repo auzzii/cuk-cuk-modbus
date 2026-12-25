@@ -1,0 +1,53 @@
+{
+  "type": "cuk-cuk-modbus-profile",
+  "version": 1,
+  "profile": {
+    "name": "THM-V6",
+    "device": "",
+    "notes": "Temperature and humidity sensor. Read at most every 0.5 s.",
+    "ascii": false,
+    "baud": 9600,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1,
+    "id": 1,
+    "function": 3,
+    "first_register": 40002,
+    "offset": 40000,
+    "count": 2,
+    "timeout": 2.0,
+    "interval": 1.0,
+    "high_byte_first": true,
+    "high_word_first": true,
+    "rows": [
+      {
+        "format": "I16",
+        "scale": 0.1,
+        "note": "Temperature",
+        "unit": "°C"
+      },
+      {
+        "format": "I16",
+        "scale": 0.1,
+        "note": "Humidity",
+        "unit": "%"
+      }
+    ],
+    "commands": [
+      {
+        "name": "Temperature and humidity (ID 1)",
+        "hex": "01 03 00 02 00 02"
+      },
+      {
+        "name": "Find out the sensor ID",
+        "hex": "00 03 00 00 00 01"
+      },
+      {
+        "name": "Change the sensor ID to 2",
+        "hex": "00 10 00 00 00 01 02 00 02"
+      }
+    ],
+    "address_register": 40000,
+    "address_function": 16
+  }
+}

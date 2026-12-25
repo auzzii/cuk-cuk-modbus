@@ -1,0 +1,84 @@
+![CUK-CUK MODBUS](assets/logo/banner.png)
+
+# CUK-CUK MODBUS
+
+A Modbus RTU and ASCII master for Windows: read, set up and test sensors and other devices on an RS-485 line.
+
+The program and its built-in manual are in **English, Latvian and German**. More languages can be added with a text file.
+
+![Two sensors read at the same time](docs/sensors.png)
+
+*The picture shows simulated values.*
+
+## What it does
+
+- **Sensors:** reads several devices on one line, with live values, charts and history.
+- **ID search:** calls IDs 1 to 247 and shows what answers.
+- **Read and write:** registers and coils (functions 1 to 6, 15 and 16), 16 and 32 bit values, byte and word order.
+- **Builder:** assembles a command, explains every byte and sends saved commands in order.
+- **Profiles:** a device description in one JSON file that you can share.
+- **Scripts:** read, compare, send and wait, step by step.
+- **Look:** dark, light or your own colours.
+- **Simulator:** try the program without a device.
+
+## Install
+
+1. Download `CUK-CUK-MODBUS-...-setup.exe` from [Releases](../../releases).
+2. Run it. An administrator password is not needed.
+3. The installer is not signed, so Windows may show "Windows protected your PC". Press **More info**, then **Run anyway**.
+
+You need 64-bit Windows 10 or 11 and a USB-RS485 adapter with its driver.
+
+## Quick start
+
+1. Connect the adapter: A to A, B to B.
+2. Choose the COM port at the top and press **Connect**. To try without a device, choose **Simulator (no device)**.
+3. In the tab **Sensors** press **Add sensor**, check the **Device ID** and press **Start**.
+
+The full manual is in the tab **About**.
+
+## Device profiles
+
+| Profile | Device | Tested on a real device |
+|---|---|---|
+| `THM-V6.json` | Temperature and humidity sensor | Yes |
+| `M701.json` | Air quality sensor | Yes, except temperatures below zero |
+| `FLM.json` | Heat pump | **Not yet** |
+
+THM-V6 is built in. For the others press **Import...** in the tab **Profiles** and choose the file. The files are in the [profiles](profiles) folder here and next to the installed program.
+
+Writing coils (functions 5 and 15), scripts and Modbus ASCII have been tested only with the simulator and automatic tests.
+
+**Careful:** writing changes the device. Check the register in the manufacturer's description first.
+
+## Build it yourself
+
+Install [Rust](https://rustup.rs) with the Microsoft C++ build tools, then run in the project folder:
+
+```
+cargo test
+cargo run --release
+```
+
+The installer is made with [Inno Setup 6](https://jrsoftware.org/isinfo.php) from `installer/windows.iss`.
+
+## License
+
+| Who | May use it |
+|---|---|
+| Private persons, for noncommercial use | Free |
+| Schools, charities, government institutions | Free |
+| Companies and self-employed persons with a yearly revenue of up to 50,000 USD | Free |
+| Companies with a higher revenue | Ask for a license: atis@casno.lv |
+
+The table is only a summary. The terms are in [LICENSE.md](LICENSE.md) (PolyForm Noncommercial 1.0.0) and [SMALL-BUSINESS-PERMISSION.md](SMALL-BUSINESS-PERMISSION.md). The program may not be sold or included in a product for sale without permission.
+
+Libraries and fonts by other authors keep their own licenses: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+
+## Latviski
+
+Programma Modbus RTU un ASCII ierīču lasīšanai, iestatīšanai un pārbaudei. Valodu izvēlies augšā pa labi, pamācība ir cilnē "Par programmu". Privātpersonām nekomerciālai lietošanai un uzņēmumiem ar apgrozījumu līdz 50 000 USD gadā programma ir bez maksas; lielākiem uzņēmumiem vajag atļauju: atis@casno.lv.
+
+---
+
+Copyright 2026 Auzzii, atis@casno.lv

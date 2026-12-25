@@ -1,0 +1,3 @@
+# Visu ieliek pašā exe, lai svešā datorā nevajag Visual C++ papildinājumu (vcruntime140.dll).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
