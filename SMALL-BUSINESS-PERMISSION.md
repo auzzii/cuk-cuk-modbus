@@ -1,6 +1,6 @@
 # Small Business Permission
 
-In addition to the [PolyForm Noncommercial License 1.0.0](LICENSE.md), the licensor allows a company or self-employed person to use the software, including for commercial purposes, if their total revenue in the last completed financial year was not more than 50,000 USD, or the same amount in another currency.
+In addition to the [PolyForm Noncommercial License 1.0.0](LICENSE-CODE.txt), the licensor allows a company or self-employed person to use the software, including for commercial purposes, if their total revenue in the last completed financial year was not more than 50,000 USD, or the same amount in another currency.
 
 Revenue includes all companies under common control. A new business without a completed financial year counts its revenue since it started.
 

@@ -2,8 +2,13 @@ CUK-CUK MODBUS
 
 Required Notice: Copyright 2026 Auzzii (atis@casno.lv)
 
-Licensed under the PolyForm Noncommercial License 1.0.0, see LICENSE.md
-or https://polyformproject.org/licenses/noncommercial/1.0.0
+Licensed under the PolyForm Noncommercial License 1.0.0, see
+LICENSE-CODE.txt or
+https://polyformproject.org/licenses/noncommercial/1.0.0
+
+The pictures in the docs/ folder of the source code are licensed under
+CC BY-NC 4.0, see LICENSE-DOCS.txt there or
+https://creativecommons.org/licenses/by-nc/4.0/
 
 Small businesses have an additional permission, see
 SMALL-BUSINESS-PERMISSION.md.

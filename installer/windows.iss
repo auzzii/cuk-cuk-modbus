@@ -42,7 +42,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\target\release\{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\profiles\*.json"; DestDir: "{app}\profiles"; Flags: ignoreversion
-Source: "..\LICENSE.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "..\LICENSE-CODE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\SMALL-BUSINESS-PERMISSION.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\NOTICE.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-LICENSES.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion

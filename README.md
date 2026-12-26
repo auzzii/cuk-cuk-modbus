@@ -79,13 +79,18 @@ The installer is made with [Inno Setup 6](https://jrsoftware.org/isinfo.php) fro
 | Companies and self-employed persons with a yearly revenue of up to 50,000 USD | Free |
 | Companies with a higher revenue | Ask for a license: atis@casno.lv |
 
-The table is only a summary. The terms are in [LICENSE.md](LICENSE.md) (PolyForm Noncommercial 1.0.0) and [SMALL-BUSINESS-PERMISSION.md](SMALL-BUSINESS-PERMISSION.md). The program may not be sold or included in a product for sale without permission.
+The table is about the program and is only a summary. The program may not be sold or included in a product for sale without permission. These are the terms:
+
+- **Program and source code** (everything except `docs/`): [PolyForm Noncommercial License 1.0.0](LICENSE-CODE.txt), with an additional [permission for small businesses](SMALL-BUSINESS-PERMISSION.md).
+- **Pictures in `docs/`:** [Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](LICENSE-DOCS.txt). You may share and adapt them for noncommercial purposes if you name the author.
 
 Libraries and fonts by other authors keep their own licenses: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
 ## Latviski
 
 Programma Modbus RTU un ASCII ierīču lasīšanai, iestatīšanai un pārbaudei. Valodu izvēlies augšā pa labi, pamācība ir cilnē "Par programmu". Privātpersonām nekomerciālai lietošanai un uzņēmumiem ar apgrozījumu līdz 50 000 USD gadā programma ir bez maksas; lielākiem uzņēmumiem vajag atļauju: atis@casno.lv.
+
+Licences: programmai un kodam [PolyForm Noncommercial 1.0.0](LICENSE-CODE.txt) ar [papildu atļauju maziem uzņēmumiem](SMALL-BUSINESS-PERMISSION.md), attēliem mapē `docs/` [CC BY-NC 4.0](LICENSE-DOCS.txt).
 
 ---
 
