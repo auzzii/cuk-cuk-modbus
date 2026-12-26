@@ -10,10 +10,6 @@ The program and its built-in manual are in **English, Latvian and German**. More
 
 *Three real sensors on one RS-485 line: two THM-V6 and one M701.*
 
-![Two sensors read at the same time](docs/sensors.png)
-
-*Two sensors at the same time, with simulated values.*
-
 ![Seven values of an M701 air quality sensor](docs/read-write.png)
 
 *The tab "Read / write" with a real M701 air quality sensor.*
