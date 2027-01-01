@@ -18,6 +18,10 @@ The program and its built-in manual are in **English, Latvian and German**. More
 
 *A real R4DCB08 module with eight DS18B20 temperature sensors: [wiring and registers (PDF)](docs/R4DCB08.pdf).*
 
+![PTA8E16 module with two test resistors](docs/pta8e16.jpg)
+
+*A real PTA8E16 module for 16 PT100 sensors, here with two test resistors: [wiring and registers (PDF)](docs/PTA8E16.pdf).*
+
 ## What it does
 
 - **Sensors:** reads several devices on one line, with live values, charts and history.
@@ -54,7 +58,7 @@ The full manual is in the tab **About**.
 | `FLM.json` | Heat pump | **Not yet** |
 | `DTSU666.json` | CHINT DTSU666 three-phase energy meter | **Not yet** |
 | `R4DCB08.json` | Module for 8 DS18B20 temperature sensors ([description, PDF](docs/R4DCB08.pdf)) | Yes, except temperatures below zero |
-| `PTA8E16.json` | eletechsup PTA8E16 module for 16 PT100 temperature sensors | **Not yet with a PT100**, only with 100 Ω resistors on two channels; empty channels show about 330 °C |
+| `PTA8E16.json` | eletechsup PTA8E16 module for 16 PT100 temperature sensors ([description, PDF](docs/PTA8E16.pdf)) | **Not yet with a PT100**, only with 100 Ω resistors on two channels; empty channels show about 330 °C |
 
 THM-V6 is built in. For the others press **Import...** in the tab **Profiles** and choose the file. The files are in the [profiles](profiles) folder here and next to the installed program. `PTA8E16.json` was added after version 0.1.1, so download it from here.
 
