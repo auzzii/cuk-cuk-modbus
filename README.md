@@ -54,8 +54,9 @@ The full manual is in the tab **About**.
 | `FLM.json` | Heat pump | **Not yet** |
 | `DTSU666.json` | CHINT DTSU666 three-phase energy meter | **Not yet** |
 | `R4DCB08.json` | Module for 8 DS18B20 temperature sensors ([description, PDF](docs/R4DCB08.pdf)) | Yes, except temperatures below zero |
+| `PTA8E16.json` | eletechsup PTA8E16 module for 16 PT100 temperature sensors | **Not yet with a PT100**, only with 100 Ω resistors on two channels; empty channels show about 330 °C |
 
-THM-V6 is built in. For the others press **Import...** in the tab **Profiles** and choose the file. The files are in the [profiles](profiles) folder here and next to the installed program.
+THM-V6 is built in. For the others press **Import...** in the tab **Profiles** and choose the file. The files are in the [profiles](profiles) folder here and next to the installed program. `PTA8E16.json` was added after version 0.1.1, so download it from here.
 
 Writing coils (functions 5 and 15), scripts and Modbus ASCII have been tested only with the simulator and automatic tests.
 

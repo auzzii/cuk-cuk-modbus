@@ -1728,6 +1728,22 @@ mod tests {
         assert_eq!((module.address_function, modbus::hex(&change).as_str()), (6, "01 06 00 FE 00 03 A8 3B"));
     }
 
+    /// ID maina tikai ar slēdžiem uz plates, tāpēc adreses reģistra profilā nedrīkst būt.
+    #[test]
+    fn pta8e16_profile_follows_the_manual() {
+        let mut app = App::with_settings(Settings::default(), &egui::Context::default());
+        app.import_profiles(&[concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/PTA8E16.json").into()]);
+        let module = app.settings.profiles.last().unwrap();
+        assert_eq!((module.name.as_str(), module.address_register), ("PTA8E16", None), "{:?}", app.status);
+        assert_eq!(modbus::hex(&module.frame().unwrap()), "01 03 00 00 00 10 44 06");
+        let data = [vec![0, 0xDB, 0xFF, 0x90], vec![0; 26], vec![8, 0x98]].concat();
+        let values: Vec<String> = decode(module, &data).iter().map(|v| format!("{} {} {}", v.name, v.text, v.unit)).collect();
+        assert_eq!(values[..2], ["Temperature 1 21.9 °C", "Temperature 2 -11.2 °C"]);
+        assert_eq!((values.len(), values[15].as_str()), (16, "Temperature 16 220 °C"));
+        let find = modbus::raw_request(&module.commands[2].hex).unwrap();
+        assert_eq!(modbus::hex(&find), "FF 03 00 FD 00 01 00 24");
+    }
+
     /// Atvienots sensors nedrīkst sabojāt min un grafiku, arī ja profils saglabāts ar vecāku programmu.
     #[test]
     fn missing_sensor_is_text_and_not_a_number() {
