@@ -1617,6 +1617,37 @@ mod tests {
         );
     }
 
+    /// Reģistri no CHINT rokasgrāmatas ZTW0.464.0104, 11. tabula.
+    #[test]
+    fn dtsu666_profile_follows_the_manual() {
+        let mut app = App::with_settings(Settings::default(), &egui::Context::default());
+        let before = app.settings.profiles.len();
+        app.import_profiles(&[concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/DTSU666.json").into()]);
+        assert_eq!(app.settings.profiles.len(), before + 1, "{:?}", app.status);
+        let meter = &app.settings.profiles[before];
+        assert_eq!((meter.address_register, meter.address_by_broadcast()), (Some(0x2E), false));
+        let parts = meter.expand();
+        let asked: Vec<String> = parts.iter().map(|p| modbus::hex(&p.frame().unwrap()[..6])).collect();
+        assert_eq!(
+            asked,
+            [
+                "01 03 20 00 00 0C", "01 03 20 0C 00 06", "01 03 20 12 00 08", "01 03 20 1A 00 08",
+                "01 03 20 2A 00 08", "01 03 20 44 00 02", "01 03 10 1E 00 08", "01 03 10 28 00 08",
+            ]
+        );
+        let show = |part: usize, raw: &[f32]| -> Vec<String> {
+            let data: Vec<u8> = raw.iter().flat_map(|v| v.to_be_bytes()).collect();
+            decode(&parts[part], &data).iter().map(|v| format!("{} {} {}", v.name, v.text, v.unit).trim().to_string()).collect()
+        };
+        let volts = show(0, &[4001.0, 4002.0, 4003.0, 2301.0, 2302.0, 2303.0]);
+        assert_eq!((volts.len(), volts[0].as_str(), volts[5].as_str()), (6, "Voltage L1-L2 400.1 V", "Voltage L3 230.3 V"));
+        assert_eq!(show(1, &[5001.0, 0.0, 250.0]), ["Current L1 5.001 A", "Current L2 0 A", "Current L3 0.25 A"]);
+        assert_eq!(show(2, &[-15000.0, 1.0, 2.0, 3.0])[..2], ["Active power -1500 W", "Active power L1 0.1 W"]);
+        assert_eq!(show(4, &[985.0, 1000.0, -500.0, 0.0])[..3], ["Power factor 0.985", "Power factor L1 1", "Power factor L2 -0.5"]);
+        assert_eq!(show(5, &[5001.0]), ["Frequency 50.01 Hz"]);
+        assert_eq!(show(6, &[123.5, 100.0, 20.0, 3.5])[0], "Imported energy 123.5 kWh");
+    }
+
     #[test]
     fn flm_profiles_share_one_id() {
         let mut app = App::with_settings(Settings::default(), &egui::Context::default());

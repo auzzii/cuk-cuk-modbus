@@ -1,0 +1,158 @@
+{
+  "type": "cuk-cuk-modbus-profile",
+  "version": 1,
+  "profile": {
+    "name": "DTSU666",
+    "device": "DTSU666",
+    "notes": "CHINT DTSU666 three-phase energy meter, standard version with Modbus RTU (not the Huawei DTSU666-H). Factory settings: ID 1, 9600 8N1. With external current transformers the meter sends values before the transformer: multiply current, power and energy by the ratio (command \"DTSU666 transformer ratios\").",
+    "ascii": false,
+    "baud": 9600,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1,
+    "id": 1,
+    "offset": 0,
+    "timeout": 2.0,
+    "interval": 2.0,
+    "high_byte_first": true,
+    "high_word_first": true,
+    "commands": [
+      {
+        "name": "DTSU666 transformer ratios (ID 1)",
+        "hex": "01 03 00 06 00 02"
+      },
+      {
+        "name": "DTSU666 line settings (ID 1)",
+        "hex": "01 03 00 2C 00 03"
+      }
+    ],
+    "address_register": 46,
+    "address_function": 16,
+    "parts": [
+      {
+        "name": "Voltage",
+        "function": 3,
+        "first_register": 8192,
+        "count": 12,
+        "rows": [
+          { "format": "F32", "scale": 0.1, "note": "Voltage L1-L2", "unit": "V" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Voltage L2-L3", "unit": "V" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Voltage L3-L1", "unit": "V" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Voltage L1", "unit": "V" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Voltage L2", "unit": "V" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Voltage L3", "unit": "V" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" }
+        ]
+      },
+      {
+        "name": "Current",
+        "function": 3,
+        "first_register": 8204,
+        "count": 6,
+        "rows": [
+          { "format": "F32", "scale": 0.001, "note": "Current L1", "unit": "A" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.001, "note": "Current L2", "unit": "A" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.001, "note": "Current L3", "unit": "A" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" }
+        ]
+      },
+      {
+        "name": "Active power",
+        "function": 3,
+        "first_register": 8210,
+        "count": 8,
+        "rows": [
+          { "format": "F32", "scale": 0.1, "note": "Active power", "unit": "W" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Active power L1", "unit": "W" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Active power L2", "unit": "W" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Active power L3", "unit": "W" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" }
+        ]
+      },
+      {
+        "name": "Reactive power",
+        "function": 3,
+        "first_register": 8218,
+        "count": 8,
+        "rows": [
+          { "format": "F32", "scale": 0.1, "note": "Reactive power", "unit": "var" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Reactive power L1", "unit": "var" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Reactive power L2", "unit": "var" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.1, "note": "Reactive power L3", "unit": "var" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" }
+        ]
+      },
+      {
+        "name": "Power factor",
+        "function": 3,
+        "first_register": 8234,
+        "count": 8,
+        "rows": [
+          { "format": "F32", "scale": 0.001, "note": "Power factor", "unit": "" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.001, "note": "Power factor L1", "unit": "" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.001, "note": "Power factor L2", "unit": "" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 0.001, "note": "Power factor L3", "unit": "" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" }
+        ]
+      },
+      {
+        "name": "Frequency",
+        "function": 3,
+        "first_register": 8260,
+        "count": 2,
+        "rows": [
+          { "format": "F32", "scale": 0.01, "note": "Frequency", "unit": "Hz" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" }
+        ]
+      },
+      {
+        "name": "Imported energy",
+        "function": 3,
+        "first_register": 4126,
+        "count": 8,
+        "rows": [
+          { "format": "F32", "scale": 1.0, "note": "Imported energy", "unit": "kWh" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 1.0, "note": "Imported energy L1", "unit": "kWh" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 1.0, "note": "Imported energy L2", "unit": "kWh" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 1.0, "note": "Imported energy L3", "unit": "kWh" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" }
+        ]
+      },
+      {
+        "name": "Exported energy",
+        "function": 3,
+        "first_register": 4136,
+        "count": 8,
+        "rows": [
+          { "format": "F32", "scale": 1.0, "note": "Exported energy", "unit": "kWh" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 1.0, "note": "Exported energy L1", "unit": "kWh" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 1.0, "note": "Exported energy L2", "unit": "kWh" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" },
+          { "format": "F32", "scale": 1.0, "note": "Exported energy L3", "unit": "kWh" },
+          { "format": "U16", "scale": 1.0, "note": "", "unit": "" }
+        ]
+      }
+    ]
+  }
+}

@@ -48,6 +48,7 @@ The full manual is in the tab **About**.
 | `THM-V6.json` | Temperature and humidity sensor | Yes |
 | `M701.json` | Air quality sensor | Yes, except temperatures below zero |
 | `FLM.json` | Heat pump | **Not yet** |
+| `DTSU666.json` | CHINT DTSU666 three-phase energy meter | **Not yet** |
 
 THM-V6 is built in. For the others press **Import...** in the tab **Profiles** and choose the file. The files are in the [profiles](profiles) folder here and next to the installed program.
 
