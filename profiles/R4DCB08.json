@@ -4,7 +4,7 @@
   "profile": {
     "name": "R4DCB08",
     "device": "",
-    "notes": "R4DCB08 module for up to 8 DS18B20 temperature sensors (-55 to +125 °C), supply DC 6-24 V. Factory settings: ID 1, 9600 8N1. A channel without a sensor, or with a faulty one, shows -3276.8 °C. Use the command \"R4DCB08 find the ID\" only when this module is alone on the line.",
+    "notes": "R4DCB08 module for up to 8 DS18B20 temperature sensors (-55 to +125 °C), supply DC 6-24 V. Factory settings: ID 1, 9600 8N1. A channel without a sensor, or with a faulty one, shows \"no sensor\". Use the command \"R4DCB08 find the ID\" only when this module is alone on the line.",
     "ascii": false,
     "baud": 9600,
     "data_bits": 8,
@@ -20,14 +20,14 @@
     "high_byte_first": true,
     "high_word_first": true,
     "rows": [
-      { "format": "I16", "scale": 0.1, "note": "Temperature 1", "unit": "°C" },
-      { "format": "I16", "scale": 0.1, "note": "Temperature 2", "unit": "°C" },
-      { "format": "I16", "scale": 0.1, "note": "Temperature 3", "unit": "°C" },
-      { "format": "I16", "scale": 0.1, "note": "Temperature 4", "unit": "°C" },
-      { "format": "I16", "scale": 0.1, "note": "Temperature 5", "unit": "°C" },
-      { "format": "I16", "scale": 0.1, "note": "Temperature 6", "unit": "°C" },
-      { "format": "I16", "scale": 0.1, "note": "Temperature 7", "unit": "°C" },
-      { "format": "I16", "scale": 0.1, "note": "Temperature 8", "unit": "°C" }
+      { "format": "I16", "scale": 0.1, "note": "Temperature 1", "unit": "°C", "no_sensor": 32768 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 2", "unit": "°C", "no_sensor": 32768 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 3", "unit": "°C", "no_sensor": 32768 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 4", "unit": "°C", "no_sensor": 32768 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 5", "unit": "°C", "no_sensor": 32768 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 6", "unit": "°C", "no_sensor": 32768 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 7", "unit": "°C", "no_sensor": 32768 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 8", "unit": "°C", "no_sensor": 32768 }
     ],
     "commands": [
       {

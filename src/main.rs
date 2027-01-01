@@ -65,11 +65,33 @@ struct Row {
     note: String,
     /// Mērvienība, piemēram, °C.
     unit: String,
+    /// Nolasītais skaitlis (pirms reizināšanas), ar ko ierīce pasaka, ka sensora nav.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    no_sensor: Option<u16>,
+}
+
+impl Row {
+    /// Vērtība kā teksts; `None`, ja 32 bitu skaitlim nepietiek reģistru.
+    fn text(&self, bytes: &[u8], high_byte_first: bool, high_word_first: bool) -> Option<String> {
+        if self.no_sensor.is_some()
+            && matches!(self.format, Format::I16 | Format::U16)
+            && let Some(&[a, b]) = bytes.get(..2)
+            && self.no_sensor == Some(if high_byte_first { u16::from_be_bytes([a, b]) } else { u16::from_le_bytes([a, b]) })
+        {
+            return Some(t("no_sensor"));
+        }
+        modbus::decode(bytes, self.format, self.scale, high_byte_first, high_word_first)
+    }
+}
+
+/// Mērvienību pieliek tikai skaitlim, nevis tekstam, piemēram, "nav sensora".
+fn with_unit(text: &str, unit: &str) -> String {
+    if unit.is_empty() || text.parse::<f64>().is_err() { text.to_string() } else { format!("{text} {unit}") }
 }
 
 impl Default for Row {
     fn default() -> Self {
-        Self { format: Format::I16, scale: 1.0, note: String::new(), unit: String::new() }
+        Self { format: Format::I16, scale: 1.0, note: String::new(), unit: String::new(), no_sensor: None }
     }
 }
 
@@ -520,7 +542,7 @@ impl App {
         // Agrāk ierīce ar vairākām reģistru grupām bija vairāki ieraksti.
         app.settings.profiles = profiles::merge(std::mem::take(&mut app.settings.profiles));
         let sensors = app.settings.sensors.iter_mut().map(|s| &mut s.profile);
-        app.settings.profiles.iter_mut().chain(sensors).for_each(Profile::find_address_register);
+        app.settings.profiles.iter_mut().chain(sensors).for_each(Profile::update_old);
         if app.status == Ok(String::new()) {
             app.status = Ok(t("status_start"));
         }
@@ -803,13 +825,7 @@ impl App {
         }
         let row = self.settings.rows(reading).get(index).cloned().unwrap_or_default();
         let s = &self.settings;
-        let text = modbus::decode(
-            &reading.data[index * 2..],
-            row.format,
-            row.scale,
-            s.high_byte_first,
-            s.high_word_first,
-        );
+        let text = row.text(&reading.data[index * 2..], s.high_byte_first, s.high_word_first);
         Some(text.unwrap_or_else(|| t("needs_two_registers")))
     }
 
@@ -1667,6 +1683,20 @@ mod tests {
         assert!(sent[2].contains("TX  03 03 00 02 00 02"));
     }
 
+    /// Poga kartītē, nevis tieša funkcija: saraksta zīmēšanas laikā sensoru saraksts ir izņemts.
+    #[test]
+    fn write_button_knows_the_other_sensors() {
+        let mut w = sensor_window();
+        w.get_all_by_label("Mainīt adresi...").next().unwrap().click();
+        w.step();
+        w.step();
+        click(&mut w, "Pieslēgts tikai šis sensors");
+        w.state_mut().settings.port.name = "COM7".into(); // ar simulatoru šo pārbaudi izlaiž
+        w.get_by_label("Ierakstīt sensorā").click();
+        w.step();
+        assert_eq!(w.state().sensors.others_to_check(), Some(1));
+    }
+
     /// Līnija, kurā atbildes dod tests; portam nosaukums nav simulators.
     fn address_app(alone: bool) -> App {
         let mut app = App::with_settings(Settings::default(), &egui::Context::default());
@@ -1849,7 +1879,14 @@ mod tests {
         w.step();
         w.get_by_label("Atrastie ID");
         assert!(w.state().scan.running() && !w.state().can_send());
+        // Meklēšana netraucē mainīt ID vai dzēst, un kartītē ir rakstīts, kāpēc nevar nolasīt.
+        let reason = "Notiek ID meklēšana. Nolasīt varēs, kad tā beigsies vai to apturēsi.";
+        assert!(w.query_all_by_label(reason).count() > 0);
+        assert!(w.get_all_by_label("Dzēst").all(|n| !n.accesskit_node().is_disabled()));
+        assert!(w.get_all_by_label("Nolasīt").all(|n| n.accesskit_node().is_disabled()));
         wait(&mut w, |app| !app.scan.running());
+        w.step();
+        assert_eq!(w.query_all_by_label(reason).count(), 0);
         assert_eq!(w.state().scan.found.len(), 3);
         w.step();
         assert_eq!(w.get_all_by_label("ir sarakstā").count(), 2);
@@ -2192,6 +2229,51 @@ mod tests {
             }
             let wrote = app.traffic.iter().any(|l| l.contains("TX  00 10 "));
             assert_eq!((wrote, app.status.is_ok()), (writes, writes), "{connected:?} {:?}", app.status);
+        }
+    }
+
+    /// R4DCB08 adreses maiņa, kamēr citus nolasījumus turpina; rezultāts paliek kartītē.
+    #[test]
+    fn r4dcb08_address_changes_while_monitoring() {
+        // Ar ķeksi "pieslēgts tikai šis" arī jāizdodas, lai gan uz kopējo ID 0 modulis neatbild.
+        let cases = [(true, false, "Adrese nomainīta: 1 -> 4."), (true, true, "Adrese nomainīta: 1 -> 4."), (false, false, "Komanda nosūtīta, bet")];
+        for (works, alone, result) in cases {
+            let mut app = App::with_settings(Settings { tab: Tab::Sensors, ..Default::default() }, &egui::Context::default());
+            app.settings.port.name = "COM7".into();
+            app.settings.sensor_interval = 0.1;
+            app.import_profiles(&["profiles/R4DCB08.json".into()]);
+            let profile = app.settings.profiles.last().unwrap().clone();
+            let key = app.add_sensor(&profile);
+            app.connection = Connection::Open;
+            app.start_monitor();
+            app.start_change(sensors::AddressForm { key, new_id: 4, register: 254, function: 6, alone, show: false });
+            let (ctx, mut id, mut read_after) = (egui::Context::default(), 1, 0);
+            let end = Instant::now() + Duration::from_secs(10);
+            while read_after < 3 {
+                assert!(Instant::now() < end, "{:?}", app.status);
+                app.sensors_tick(&ctx);
+                let Some(request) = &app.pending else {
+                    std::thread::sleep(Duration::from_millis(5));
+                    continue;
+                };
+                let (f, monitor) = (request.frame.clone(), matches!(request.source, Source::Monitor(_)));
+                read_after += u32::from(monitor && !app.sensors.changing());
+                let mut response = vec![];
+                if f[0] == id && f[1] == 3 {
+                    response = modbus::with_crc([vec![id, 3, 16], [1, 4].repeat(8)].concat());
+                } else if f[0] == id {
+                    assert_eq!(modbus::hex(&f), "01 06 00 FE 00 04 E9 F9");
+                    response = f;
+                    id = if works { 4 } else { 1 };
+                }
+                app.handle(Event::Reply { response, elapsed: Duration::ZERO });
+            }
+            assert_eq!(app.settings.sensors[0].profile.id, id);
+            let builder = Harness::builder().with_size([1300.0, 1000.0]).with_accessibility_check(false);
+            app.connection = Connection::Closed;
+            let mut w: Harness<'static, App> = builder.build_ui_state(|ui, app: &mut App| app.show(ui), app);
+            w.step();
+            assert!(w.query_all_by_label_contains(result).count() == 1, "{result}");
         }
     }
 

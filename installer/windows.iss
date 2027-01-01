@@ -5,7 +5,7 @@
 
 #define Name "CUK-CUK MODBUS"
 #define Exe "cuk-cuk-modbus.exe"
-#define Version "0.1.0"
+#define Version "0.1.1"
 
 [Setup]
 AppId={{6E0B7C52-3F0A-4B7E-9C55-2D7A3B1F4C08}

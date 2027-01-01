@@ -14,6 +14,9 @@ const BROADCAST_WAIT: Duration = Duration::from_millis(400);
 /// Klusums līnijā, pirms uzrunā citu ierīci. Bez tā lēnāki sensori (piemēram, M701) iepriekšējā
 /// sensora atbildi un sev domāto pieprasījumu uztver kā vienu sabojātu kadru un klusē.
 const DEVICE_PAUSE: Duration = Duration::from_millis(200);
+/// Klusums pēc tās pašas ierīces atbildes. Pirms rakstīšanas gaida `DEVICE_PAUSE`: R4DCB08
+/// komandu, kas pienāk uzreiz pēc tā atbildes, nedzird, un ID paliek vecais.
+const SAME_PAUSE: Duration = Duration::from_millis(50);
 /// Tas pats ierīcei, kas iepriekšējā reizē neatbildēja.
 const CAREFUL_PAUSE: Duration = Duration::from_millis(1000);
 
@@ -88,7 +91,7 @@ pub fn start(ctx: egui::Context) -> (Sender<Command>, Receiver<Event>) {
                 Command::Send { frame, ascii, timeout, remove_echo, careful } => match port.as_mut() {
                     None => Event::PortError(PortError::NotOpen),
                     Some(p) => {
-                        std::thread::sleep(quiet_time(last, frame[0], careful));
+                        std::thread::sleep(quiet_time(last, &frame, careful));
                         let started = Instant::now();
                         let result = transact(p.as_mut(), &frame, ascii, timeout, remove_echo);
                         // Ja neviens neatbildēja, līnija klusē jau kopš sūtīšanas.
@@ -132,11 +135,12 @@ fn open(config: &PortConfig) -> Result<Box<dyn Port>, String> {
     Ok(Box::new(port))
 }
 
-/// Cik ilgi vēl jāklusē, pirms drīkst uzrunāt ierīci `id`.
-fn quiet_time(last: Option<(u8, Instant)>, id: u8, careful: bool) -> Duration {
+/// Cik ilgi vēl jāklusē, pirms drīkst sūtīt `frame`.
+fn quiet_time(last: Option<(u8, Instant)>, frame: &[u8], careful: bool) -> Duration {
     let Some((last_id, ended)) = last else { return Duration::ZERO };
-    let pause = match (last_id == id, careful) {
-        (true, _) => return Duration::ZERO,
+    let reads = matches!(frame[1], 1..=4);
+    let pause = match (last_id == frame[0], careful) {
+        (true, _) => if reads { SAME_PAUSE } else { DEVICE_PAUSE },
         (false, true) => CAREFUL_PAUSE,
         (false, false) => DEVICE_PAUSE,
     };
@@ -426,11 +430,16 @@ mod tests {
             let mut bus = Bus { sim: Simulator::default(), busy: Instant::now(), needs };
             assert!(!transact(&mut bus, &first, false, wait, false).unwrap().is_empty());
             let last = pause.then(|| (2, Instant::now()));
-            std::thread::sleep(quiet_time(last, 1, careful));
+            std::thread::sleep(quiet_time(last, &slow, careful));
             let reply = transact(&mut bus, &slow, false, wait, false).unwrap();
             assert_eq!(!reply.is_empty(), answers, "{needs:?} {careful} {pause}");
         }
-        assert!(quiet_time(Some((1, Instant::now())), 1, true).is_zero());
+        // Arī tai pašai ierīcei vajag atelpu, pirms rakstīšanas ilgāku.
+        let now = Some((1, Instant::now()));
+        let write = modbus::write_register(1, 254, 5);
+        assert!(quiet_time(now, &slow, true) > SAME_PAUSE / 2 && quiet_time(now, &slow, true) <= SAME_PAUSE);
+        assert!(quiet_time(now, &write, false) > DEVICE_PAUSE / 2);
+        assert!(quiet_time(None, &write, false).is_zero());
     }
 
     #[test]

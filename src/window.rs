@@ -6,7 +6,7 @@ use crate::lang::t;
 use crate::link::{Command, SIMULATOR};
 use crate::modbus::{self, Format};
 use crate::theme::{self, card, field, palette};
-use crate::{coil_values, App, Connection, Reading, Row, Settings, Source, Stats, Tab, WriteSize, list_ports, port_label, tf};
+use crate::{coil_values, App, Connection, Reading, Row, Settings, Source, Stats, Tab, WriteSize, list_ports, port_label, tf, with_unit};
 use eframe::egui::{
     self, Align, Button, Checkbox, CollapsingHeader, ComboBox, Grid, Label, Layout, RichText,
     ScrollArea, Ui,
@@ -566,7 +566,7 @@ impl App {
                         Some((end, _)) => ui.label(text(&format!("{}...", &value[..end]))).on_hover_text(value),
                         None => ui.label(text(value)),
                     };
-                    if !row.unit.is_empty() {
+                    if !row.unit.is_empty() && value.parse::<f64>().is_ok() {
                         ui.label(&row.unit);
                     }
                     if row.scale != 1.0 {
@@ -600,7 +600,7 @@ impl App {
         });
         // Gari teksti (BIN, "vajag 2 reģistrus") lielajos burtos kartītē neietilpst.
         let size = if value.chars().count() > 10 { 18.0 } else { 34.0 };
-        let text = if row.unit.is_empty() { value.into() } else { format!("{value} {}", row.unit) };
+        let text = with_unit(value, &row.unit);
         ui.add_sized(
             [ui.available_width(), 42.0],
             Label::new(RichText::new(text).size(size).strong()).truncate(),

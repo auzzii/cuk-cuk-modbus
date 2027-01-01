@@ -147,6 +147,7 @@ impl Profile {
             scale: 0.1,
             note,
             unit: unit.into(),
+            no_sensor: None,
         };
         let command = |name: String, hex: &str| ProfileCommand { name, hex: hex.into() };
         Self {
@@ -165,8 +166,19 @@ impl Profile {
         }
     }
 
+    /// Papildina profilu, kas saglabāts ar vecāku programmu.
+    pub fn update_old(&mut self) {
+        self.find_address_register();
+        // R4DCB08 pirmajā profilā nebija norādīts, ka 0x8000 nozīmē "nav sensora".
+        let asks_id = self.commands.iter().any(|c| c.hex.trim() == "FF 03 00 FE 00 01");
+        if asks_id && self.address_register == Some(254) && (self.function, self.first_register) == (3, 0) {
+            let plain = self.rows.iter_mut().filter(|r| r.format == Format::I16 && r.no_sensor.is_none());
+            plain.for_each(|r| r.no_sensor = Some(0x8000));
+        }
+    }
+
     /// Vecākos profilos adreses maiņa nav norādīta; to uzzina no komandas uz kopējo ID 0.
-    pub fn find_address_register(&mut self) {
+    fn find_address_register(&mut self) {
         if self.address_function != 0 {
             return;
         }
@@ -367,7 +379,7 @@ impl Profile {
         }
         let mut all: Vec<Self> = file.profile.into_iter().chain(file.profiles).collect();
         for profile in &mut all {
-            profile.find_address_register();
+            profile.update_old();
             profile.check().map_err(|e| format!("{}: {e}", profile.name))?;
             profile.rows.resize_with(profile.count as usize, Row::default);
         }

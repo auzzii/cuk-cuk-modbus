@@ -9,7 +9,7 @@ use crate::profiles::Profile;
 use crate::scan::request;
 use crate::theme::{self, field, palette};
 use crate::window::{choice, history_cell};
-use crate::{App, Connection, MAX_HISTORY, Row, Source, aligned_text, now_text, tf};
+use crate::{App, Connection, MAX_HISTORY, Row, Source, aligned_text, now_text, tf, with_unit};
 use eframe::egui::{self, Button, CollapsingHeader, ComboBox, Grid, Label, RichText, ScrollArea, Sense, Stroke, Ui};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -126,6 +126,9 @@ struct Change {
     others: Vec<u32>,
     due: Instant,
     tries: u8,
+    /// Raksta uz kopējo ID 0. Daži sensori (R4DCB08) to neklausās, tāpēc, ja pašreizējais ID
+    /// ir zināms, vispirms raksta uz to.
+    to_all: bool,
 }
 
 /// Scenārijs, kas pašlaik darbojas; soļi ir nokopēti sākumā.
@@ -153,6 +156,10 @@ pub struct State {
     script_log: VecDeque<String>,
     /// Atvērtie grafiki: sensors un vērtības kārtas numurs.
     charts: HashSet<(u32, usize)>,
+    /// Kā beidzās pēdējā adreses maiņa; paliek kartītē, jo apakšējo rindu pārraksta nākamais nolasījums.
+    /// Nospiesta poga "Ierakstīt sensorā"; sāk pēc kartīšu uzzīmēšanas, kad sensoru saraksts ir vietā.
+    start_address: Option<AddressForm>,
+    pub address_result: Option<(u32, Result<String, String>)>,
     /// Augstākās augšējās daļas augstums iepriekšējā reizē, lai visas ir vienādas.
     top_height: f32,
     #[cfg(test)]
@@ -204,7 +211,7 @@ fn decode(p: &Profile, data: &[u8]) -> Vec<Value> {
             data.get(i / 8).map(|byte| (byte >> (i % 8) & 1).to_string())
         } else {
             let data = data.get(i * 2..).unwrap_or_default();
-            modbus::decode(data, row.format, row.scale, p.high_byte_first, p.high_word_first)
+            row.text(data, p.high_byte_first, p.high_word_first)
         };
         let Row { note, unit, .. } = row;
         let name = match note.trim() {
@@ -425,7 +432,13 @@ impl App {
     pub fn sensor_reply(&mut self, source: Source, response: &[u8], silent: bool, result: Result<Vec<u8>, String>) {
         match source {
             Source::Monitor(key) => self.store(key, result, silent),
-            Source::Address => self.change_reply(response, silent, result),
+            Source::Address => {
+                let key = self.sensors.change.as_ref().map(|c| c.form.key);
+                self.change_reply(response, silent, result);
+                if let Some(key) = key.filter(|_| self.sensors.change.is_none()) {
+                    self.sensors.address_result = Some((key, self.status.clone()));
+                }
+            }
             Source::Script => self.script_reply(result, silent),
             _ => {}
         }
@@ -522,10 +535,12 @@ impl App {
         let phase = if self.settings.port.name == SIMULATOR { Phase::Old } else { Phase::Free };
         self.status = Ok(t("address_working"));
         self.sensors.form = None;
+        self.sensors.address_result = None;
         let own = self.sensor(form.key).map_or(0, |s| s.profile.id);
         let others = self.settings.sensors.iter().filter(|s| s.key != form.key && s.profile.id != own);
         let others = others.map(|s| s.key).collect();
-        self.sensors.change = Some(Change { form, phase, others, due: Instant::now(), tries: 0 });
+        let to_all = form.alone && self.sensor(form.key).is_some_and(|s| s.profile.address_by_broadcast());
+        self.sensors.change = Some(Change { form, phase, others, due: Instant::now(), tries: 0, to_all });
     }
 
     fn advance_change(&mut self, ctx: &egui::Context) {
@@ -545,7 +560,7 @@ impl App {
             return;
         };
         if phase == Phase::Write {
-            let id = if form.alone { 0 } else { profile.id };
+            let id = if change.to_all { 0 } else { profile.id };
             let address = (form.register.saturating_sub(profile.offset)).min(65535) as u16;
             let frame = if form.function == 6 {
                 modbus::write_register(id, address, form.new_id as u16)
@@ -560,6 +575,7 @@ impl App {
         }
         if let Err(error) = self.read_sensor(&profile, Source::Address) {
             self.sensors.change = None;
+            self.sensors.address_result = Some((form.key, Err(error.clone())));
             self.status = Err(error);
         }
     }
@@ -591,7 +607,10 @@ impl App {
             Phase::Old => match result {
                 Ok(_) => change.phase = Phase::Write,
                 // Pašreizējā adrese var nebūt zināma, tāpēc klusums netraucē rakstīt uz ID 0.
-                Err(_) if change.form.alone && silent => change.phase = Phase::Write,
+                Err(_) if change.form.alone && silent => {
+                    change.to_all = true;
+                    change.phase = Phase::Write;
+                }
                 // Bojāta atbilde: divi sensori ar vienu ID runā reizē.
                 Err(_) if change.form.alone && response.get(1).is_none_or(|f| f & 0x80 == 0) => {
                     self.status = Err(t("address_several"));
@@ -607,6 +626,7 @@ impl App {
                 // Sensors var atbildēt no vecās, jaunās adreses vai nemaz, tāpēc rezultātu
                 // rāda pārbaude. Tikai skaidrs atteikums aptur uzreiz.
                 if let Err(error) = result
+                    && !(change.form.alone && !change.to_all)
                     && response.get(1).is_some_and(|f| f & 0x80 != 0)
                 {
                     self.status = Err(tf!("address_refused", error = error));
@@ -628,7 +648,9 @@ impl App {
             }
             Phase::Verify => {
                 change.tries += 1;
-                if change.tries >= VERIFY_TRIES {
+                if change.tries >= VERIFY_TRIES && change.form.alone && !change.to_all {
+                    (change.to_all, change.phase, change.tries) = (true, Phase::Write, 0);
+                } else if change.tries >= VERIFY_TRIES {
                     self.status = Err(tf!("address_not_verified", id = id));
                     return;
                 }
@@ -782,7 +804,7 @@ impl App {
         let text = match self.sensors.live.get(&key) {
             Some(Live { error: Some(error), .. }) => error.clone(),
             Some(live) => {
-                let values = live.values.iter().map(|v| format!("{} {}", v.text, v.unit).trim().to_string());
+                let values = live.values.iter().map(|v| with_unit(&v.text, &v.unit));
                 values.collect::<Vec<_>>().join("   ")
             }
             None => t("nothing"),
@@ -910,6 +932,9 @@ impl App {
             self.sensors.remove = None;
         }
         self.settings.sensors = sensors;
+        if let Some(form) = self.sensors.start_address.take() {
+            self.start_change(form);
+        }
         if let Some((key, on)) = switch {
             self.switch_sensor(key, on);
             ui.ctx().request_repaint();
@@ -1030,6 +1055,19 @@ impl App {
         });
     }
 
+    /// Kāpēc sensoru pašlaik nevar nolasīt (valodas faila atslēga).
+    fn busy_reason(&self) -> Option<&'static str> {
+        if self.sensors.change.is_some() {
+            Some("wait_address")
+        } else if self.sensors.run.is_some() {
+            Some("wait_script")
+        } else if self.scan.running() {
+            Some("wait_scan")
+        } else {
+            None
+        }
+    }
+
     fn sensor_card(
         &mut self,
         ui: &mut Ui,
@@ -1039,14 +1077,20 @@ impl App {
         resting: bool,
     ) -> Option<Action> {
         let keys: Vec<u32> = parts.iter().map(|s| s.key).collect();
-        let (key, busy, several) = (keys[0], self.sensors.busy() || self.scan.running(), keys.len() > 1);
+        // ID meklēšana saraksta sensorus neaiztiek, tāpēc tad ID un sarakstu drīkst mainīt.
+        let (key, locked, several) = (keys[0], self.sensors.busy(), keys.len() > 1);
+        let busy = locked || self.scan.running();
+        let reason = self.busy_reason();
         let active = parts.iter().any(|s| s.active);
         let before = parts[0].profile.id;
         let mut id = before;
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
             ui.weak(t("device_id")).on_hover_text(t("sensor_id_hint"));
-            ui.add_enabled_ui(!busy, |ui| number(ui, "id", &mut id, 1..=254));
+            let field = ui.add_enabled_ui(!locked, |ui| number(ui, "id", &mut id, 1..=254));
+            if locked && let Some(reason) = reason {
+                field.response.on_hover_text(t(reason));
+            }
             if self.sensors.running && active {
                 if ui.button(t("stop")).on_hover_text(t("sensor_stop_hint")).clicked() {
                     action = Some(Action::Switch(false));
@@ -1085,9 +1129,10 @@ impl App {
                     self.sensors.switch_chart((key, i));
                 }
             }
-            None => {
-                ui.weak(t("no_results"));
-            }
+            None => match reason {
+                Some(reason) => _ = ui.colored_label(orange, t(reason)),
+                None => _ = ui.weak(t("no_results")),
+            },
         }
         if resting {
             ui.colored_label(orange, tf!("sensor_resting", seconds = RETRY.as_secs()));
@@ -1109,8 +1154,20 @@ impl App {
             });
             return if remove { Some(Action::Remove) } else { action };
         }
+        if self.sensors.change.as_ref().is_some_and(|c| keys.contains(&c.form.key)) {
+            ui.colored_label(orange, t("address_working"));
+        } else if let Some((_, result)) = self.sensors.address_result.as_ref().filter(|(k, _)| keys.contains(k)) {
+            match result {
+                Ok(text) => ui.colored_label(palette(ui).green, text),
+                Err(text) => ui.colored_label(palette(ui).red, text),
+            };
+        }
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(self.can_send(), Button::new(t("read_button"))).clicked() {
+            let mut read = ui.add_enabled(self.can_send(), Button::new(t("read_button")));
+            if let Some(reason) = reason {
+                read = read.on_disabled_hover_text(t(reason));
+            }
+            if read.clicked() {
                 match sensor.profile.frame() {
                     _ if several => {
                         self.sensors.once = keys.iter().copied().collect();
@@ -1124,9 +1181,10 @@ impl App {
             if let Some(register) = sensor.profile.address_register
                 && ui.add_enabled(!busy, Button::new(t("address_change"))).clicked()
             {
+                self.sensors.address_result = None;
                 self.sensors.form = Some(Self::address_form(sensor, register, ids));
             }
-            if ui.add_enabled(!busy, Button::new(t("delete"))).clicked() {
+            if ui.add_enabled(!locked, Button::new(t("delete"))).clicked() {
                 self.sensors.remove = Some(key);
             }
         });
@@ -1220,7 +1278,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             let ready = self.can_send() && !taken && !same && !must_be_alone;
             if ui.add_enabled(ready, theme::warning(ui, t("address_write"))).clicked() {
-                self.start_change(form.clone());
+                self.sensors.start_address = Some(form.clone());
                 keep = false;
                 ui.ctx().request_repaint();
             }
@@ -1451,7 +1509,7 @@ impl App {
                 ui.horizontal(|ui| {
                     history_cell(ui, 62.0, RichText::new(row.time.get(11..).unwrap_or_default()).weak());
                     history_cell(ui, 110.0, RichText::new(&row.sensor));
-                    let values = row.values.iter().map(|(_, text, unit)| format!("{text} {unit}").trim().to_string());
+                    let values = row.values.iter().map(|(_, text, unit)| with_unit(text, unit));
                     let text = RichText::new(values.collect::<Vec<_>>().join("    ")).size(15.0 * zoom);
                     ui.add(Label::new(text).truncate());
                 });
@@ -1496,7 +1554,7 @@ impl App {
 
 /// Vērtība vienā rindā; klikšķis uz tās atver vai aizver grafiku zem tās.
 fn value_row(ui: &mut Ui, i: usize, value: &Value, track: &Track, old: bool, open: bool) -> bool {
-    let text = RichText::new(format!("{} {}", value.text, value.unit).trim());
+    let text = RichText::new(with_unit(&value.text, &value.unit));
     let text = if old { text.weak() } else { text.strong() };
     let accent = palette(ui).accent;
     let row = ui.horizontal_wrapped(|ui| {
@@ -1504,8 +1562,8 @@ fn value_row(ui: &mut Ui, i: usize, value: &Value, track: &Track, old: bool, ope
         ui.add(Label::new(if open { name.color(accent) } else { name.weak() }).selectable(false));
         ui.add(Label::new(text).selectable(false));
     });
-    // Teksta, piemēram, kļūdu bitu, grafika nav.
-    if value.number.is_none() {
+    // Teksta, piemēram, kļūdu bitu, grafika nav. Ja sensors tikko atvienots, iepriekšējais paliek.
+    if value.number.is_none() && track.points.is_empty() {
         return false;
     }
     let row = ui.interact(row.response.rect, ui.scope_id().with(("value", i)), Sense::click());
@@ -1536,7 +1594,7 @@ fn live_view(ui: &mut Ui, live: &Live, open: impl Fn(usize) -> bool) -> Option<u
             }
             continue;
         }
-        let text = RichText::new(format!("{} {}", value.text, value.unit).trim());
+        let text = RichText::new(with_unit(&value.text, &value.unit));
         ui.horizontal_wrapped(|ui| {
             ui.weak(&value.name);
             if !track.points.is_empty() {
@@ -1588,6 +1646,9 @@ impl State {
     }
     pub fn changing(&self) -> bool {
         self.change.is_some()
+    }
+    pub fn others_to_check(&self) -> Option<usize> {
+        self.change.as_ref().map(|c| c.others.len())
     }
     pub fn scripting(&self) -> bool {
         self.run.is_some()
@@ -1648,6 +1709,59 @@ mod tests {
         assert_eq!(show(6, &[123.5, 100.0, 20.0, 3.5])[0], "Imported energy 123.5 kWh");
     }
 
+    /// Piemēri no ražotāja apraksta "R4DCB08 modbus rtu protocol".
+    #[test]
+    fn r4dcb08_profile_follows_the_manual() {
+        let mut app = App::with_settings(Settings::default(), &egui::Context::default());
+        let before = app.settings.profiles.len();
+        app.import_profiles(&[concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/R4DCB08.json").into()]);
+        assert_eq!(app.settings.profiles.len(), before + 1, "{:?}", app.status);
+        let module = &app.settings.profiles[before];
+        assert_eq!(modbus::hex(&module.frame().unwrap()[..6]), "01 03 00 00 00 08");
+        let data = [0, 0xDB, 0xFF, 0x90, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0xE2];
+        let values: Vec<String> = decode(module, &data).iter().map(|v| format!("{} {} {}", v.name, v.text, v.unit)).collect();
+        assert_eq!(values[..3], ["Temperature 1 21.9 °C", "Temperature 2 -11.2 °C", "Temperature 3 nav sensora °C"]);
+        assert_eq!((values.len(), values[7].as_str()), (8, "Temperature 8 125 °C"));
+        let find = modbus::raw_request(&module.commands[2].hex).unwrap();
+        assert_eq!(modbus::hex(&find), "FF 03 00 FE 00 01 F0 24");
+        let change = modbus::write_register(1, module.address_register.unwrap() as u16, 3);
+        assert_eq!((module.address_function, modbus::hex(&change).as_str()), (6, "01 06 00 FE 00 03 A8 3B"));
+    }
+
+    /// Atvienots sensors nedrīkst sabojāt min un grafiku, arī ja profils saglabāts ar vecāku programmu.
+    #[test]
+    fn missing_sensor_is_text_and_not_a_number() {
+        let mut app = App::with_settings(Settings::default(), &egui::Context::default());
+        app.import_profiles(&[concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/R4DCB08.json").into()]);
+        let mut module = app.settings.profiles.last().unwrap().clone();
+        let new = module.clone();
+        module.rows.iter_mut().for_each(|r| r.no_sensor = None);
+        module.update_old();
+        assert_eq!(module, new);
+        let mut thm = Profile::thm_v6();
+        thm.update_old();
+        assert!(thm.rows.iter().all(|r| r.no_sensor.is_none()));
+        let key = app.add_sensor(&module);
+        for first in [265u16, 0x8000, 271, 0x8000] {
+            let mut data = vec![0x80, 0].repeat(8);
+            data[..2].copy_from_slice(&first.to_be_bytes());
+            app.store(key, Ok(data), false);
+        }
+        let live = &app.sensors.live[&key];
+        let track = &live.tracks[0];
+        assert_eq!((track.min, track.max, track.points.len()), (26.5, 27.1, 2));
+        assert!(live.tracks[1].points.is_empty());
+        assert!(app.live_line(key).contains(": nav sensora   nav sensora"));
+        let cells = app.sensor_cells(false);
+        assert_eq!((cells[0].len(), cells[0][3].as_str()), (11, "Temperature 1 (°C)"));
+        assert_eq!((cells[1][3].as_str(), cells[2][3].as_str()), ("nav sensora", "27.1"));
+        // Tas pats cilnē "Lasīt / rakstīt"; HEX rāda, kas tiešām nolasīts.
+        let row = &module.rows[0];
+        assert_eq!(row.text(&[0x80, 0], true, true).unwrap(), "nav sensora");
+        assert_eq!(Row { format: modbus::Format::Hex, ..row.clone() }.text(&[0x80, 0], true, true).unwrap(), "0x8000");
+        assert_eq!((crate::with_unit("27.1", "°C"), crate::with_unit("nav sensora", "°C")), ("27.1 °C".into(), "nav sensora".into()));
+    }
+
     #[test]
     fn flm_profiles_share_one_id() {
         let mut app = App::with_settings(Settings::default(), &egui::Context::default());
@@ -1696,23 +1810,5 @@ mod tests {
         assert_eq!(lines[2], ["12:00", "A", "1", "25,5", "", "", "482"]);
         assert_eq!(app.sensor_cells(false)[2][3], "25.5");
         assert_eq!(crate::aligned_text(&lines).lines().count(), 3);
-    }
-
-    #[test]
-    fn r4dcb08_profile_follows_the_manual() {
-        let mut app = App::with_settings(Settings::default(), &egui::Context::default());
-        let before = app.settings.profiles.len();
-        app.import_profiles(&[concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/R4DCB08.json").into()]);
-        assert_eq!(app.settings.profiles.len(), before + 1, "{:?}", app.status);
-        let module = &app.settings.profiles[before];
-        assert_eq!(modbus::hex(&module.frame().unwrap()[..6]), "01 03 00 00 00 08");
-        let data = [0, 0xDB, 0xFF, 0x90, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0xE2];
-        let values: Vec<String> = decode(module, &data).iter().map(|v| format!("{} {} {}", v.name, v.text, v.unit)).collect();
-        assert_eq!(values[..3], ["Temperature 1 21.9 °C", "Temperature 2 -11.2 °C", "Temperature 3 -3276.8 °C"]);
-        assert_eq!((values.len(), values[7].as_str()), (8, "Temperature 8 125 °C"));
-        let find = modbus::raw_request(&module.commands[2].hex).unwrap();
-        assert_eq!(modbus::hex(&find), "FF 03 00 FE 00 01 F0 24");
-        let change = modbus::write_register(1, module.address_register.unwrap() as u16, 3);
-        assert_eq!((module.address_function, modbus::hex(&change).as_str()), (6, "01 06 00 FE 00 03 A8 3B"));
     }
 }
