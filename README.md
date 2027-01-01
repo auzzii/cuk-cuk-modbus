@@ -14,6 +14,10 @@ The program and its built-in manual are in **English, Latvian and German**. More
 
 *The tab "Read / write" with a real M701 air quality sensor.*
 
+![R4DCB08 module with eight DS18B20 sensors](docs/r4dcb08.jpg)
+
+*A real R4DCB08 module with eight DS18B20 temperature sensors: [wiring and registers (PDF)](docs/R4DCB08.pdf).*
+
 ## What it does
 
 - **Sensors:** reads several devices on one line, with live values, charts and history.
@@ -49,6 +53,7 @@ The full manual is in the tab **About**.
 | `M701.json` | Air quality sensor | Yes, except temperatures below zero |
 | `FLM.json` | Heat pump | **Not yet** |
 | `DTSU666.json` | CHINT DTSU666 three-phase energy meter | **Not yet** |
+| `R4DCB08.json` | Module for 8 DS18B20 temperature sensors ([description, PDF](docs/R4DCB08.pdf)) | Yes, except temperatures below zero |
 
 THM-V6 is built in. For the others press **Import...** in the tab **Profiles** and choose the file. The files are in the [profiles](profiles) folder here and next to the installed program.
 
@@ -79,7 +84,7 @@ The installer is made with [Inno Setup 6](https://jrsoftware.org/isinfo.php) fro
 The table is about the program and is only a summary. The program may not be sold or included in a product for sale without permission. These are the terms:
 
 - **Program and source code** (everything except `docs/`): [PolyForm Noncommercial License 1.0.0](LICENSE-CODE.txt), with an additional [permission for small businesses](SMALL-BUSINESS-PERMISSION.md).
-- **Pictures in `docs/`:** [Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](LICENSE-DOCS.txt). You may share and adapt them for noncommercial purposes if you name the author.
+- **Pictures and documents in `docs/`:** [Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](LICENSE-DOCS.txt). You may share and adapt them for noncommercial purposes if you name the author.
 
 Libraries and fonts by other authors keep their own licenses: [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
@@ -87,7 +92,7 @@ Libraries and fonts by other authors keep their own licenses: [THIRD-PARTY-LICEN
 
 Programma Modbus RTU un ASCII ierīču lasīšanai, iestatīšanai un pārbaudei. Valodu izvēlies augšā pa labi, pamācība ir cilnē "Par programmu". Privātpersonām nekomerciālai lietošanai un uzņēmumiem ar apgrozījumu līdz 50 000 USD gadā programma ir bez maksas; lielākiem uzņēmumiem vajag atļauju: atis@casno.lv.
 
-Licences: programmai un kodam [PolyForm Noncommercial 1.0.0](LICENSE-CODE.txt) ar [papildu atļauju maziem uzņēmumiem](SMALL-BUSINESS-PERMISSION.md), attēliem mapē `docs/` [CC BY-NC 4.0](LICENSE-DOCS.txt).
+Licences: programmai un kodam [PolyForm Noncommercial 1.0.0](LICENSE-CODE.txt) ar [papildu atļauju maziem uzņēmumiem](SMALL-BUSINESS-PERMISSION.md), attēliem un dokumentiem mapē `docs/` [CC BY-NC 4.0](LICENSE-DOCS.txt).
 
 ---
 

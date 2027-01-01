@@ -1697,4 +1697,22 @@ mod tests {
         assert_eq!(app.sensor_cells(false)[2][3], "25.5");
         assert_eq!(crate::aligned_text(&lines).lines().count(), 3);
     }
+
+    #[test]
+    fn r4dcb08_profile_follows_the_manual() {
+        let mut app = App::with_settings(Settings::default(), &egui::Context::default());
+        let before = app.settings.profiles.len();
+        app.import_profiles(&[concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/R4DCB08.json").into()]);
+        assert_eq!(app.settings.profiles.len(), before + 1, "{:?}", app.status);
+        let module = &app.settings.profiles[before];
+        assert_eq!(modbus::hex(&module.frame().unwrap()[..6]), "01 03 00 00 00 08");
+        let data = [0, 0xDB, 0xFF, 0x90, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0xE2];
+        let values: Vec<String> = decode(module, &data).iter().map(|v| format!("{} {} {}", v.name, v.text, v.unit)).collect();
+        assert_eq!(values[..3], ["Temperature 1 21.9 °C", "Temperature 2 -11.2 °C", "Temperature 3 -3276.8 °C"]);
+        assert_eq!((values.len(), values[7].as_str()), (8, "Temperature 8 125 °C"));
+        let find = modbus::raw_request(&module.commands[2].hex).unwrap();
+        assert_eq!(modbus::hex(&find), "FF 03 00 FE 00 01 F0 24");
+        let change = modbus::write_register(1, module.address_register.unwrap() as u16, 3);
+        assert_eq!((module.address_function, modbus::hex(&change).as_str()), (6, "01 06 00 FE 00 03 A8 3B"));
+    }
 }

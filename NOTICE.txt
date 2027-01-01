@@ -6,7 +6,7 @@ Licensed under the PolyForm Noncommercial License 1.0.0, see
 LICENSE-CODE.txt or
 https://polyformproject.org/licenses/noncommercial/1.0.0
 
-The pictures in the docs/ folder of the source code are licensed under
+The pictures and documents in the docs/ folder of the source code are licensed under
 CC BY-NC 4.0, see LICENSE-DOCS.txt there or
 https://creativecommons.org/licenses/by-nc/4.0/
 
