@@ -68,6 +68,14 @@ struct Row {
     /// Nolasītais skaitlis (pirms reizināšanas), ar ko ierīce pasaka, ka sensora nav.
     #[serde(skip_serializing_if = "Option::is_none")]
     no_sensor: Option<u16>,
+    /// Ierīces mērījumu robežas mērvienībās; ārpus tām sensora nav vai tas ir bojāts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    min: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max: Option<f64>,
+    /// Izeja: mazākā un lielākā vērtība, ko drīkst ierakstīt no sensora kartītes. `None`: tikai lasa.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    write: Option<(f64, f64)>,
 }
 
 impl Row {
@@ -80,7 +88,9 @@ impl Row {
         {
             return Some(t("no_sensor"));
         }
-        modbus::decode(bytes, self.format, self.scale, high_byte_first, high_word_first)
+        let text = modbus::decode(bytes, self.format, self.scale, high_byte_first, high_word_first)?;
+        let outside = |n: f64| self.min.is_some_and(|min| n < min) || self.max.is_some_and(|max| n > max);
+        Some(if text.parse().is_ok_and(outside) { t("no_sensor") } else { text })
     }
 }
 
@@ -91,7 +101,7 @@ fn with_unit(text: &str, unit: &str) -> String {
 
 impl Default for Row {
     fn default() -> Self {
-        Self { format: Format::I16, scale: 1.0, note: String::new(), unit: String::new(), no_sensor: None }
+        Self { format: Format::I16, scale: 1.0, note: String::new(), unit: String::new(), no_sensor: None, min: None, max: None, write: None }
     }
 }
 
@@ -408,6 +418,8 @@ enum Source {
     /// Sensora nolasīšana cilnē "Sensori"; skaitlis ir sensora atslēga.
     Monitor(u32),
     Address,
+    /// Kartītē iestatītā izejas vērtība; skaitlis ir sensora atslēga.
+    Output(u32),
     Script,
     /// ID meklēšana; līnijas datos rāda tikai tos, kas atbild.
     Scan,
@@ -670,7 +682,7 @@ impl App {
         let from = &names[match source {
             Source::Panel => 0,
             Source::Builder | Source::Sequence => 1,
-            Source::Monitor(_) | Source::Address | Source::Scan => 2,
+            Source::Monitor(_) | Source::Address | Source::Output(_) | Source::Scan => 2,
             Source::Script => 3,
         }];
         let time = chrono::Local::now().format("%H:%M:%S%.3f");
@@ -733,7 +745,7 @@ impl App {
                     self.scan_reply(&response, silent, result.is_ok());
                     return;
                 }
-                if matches!(request.source, Source::Monitor(_) | Source::Address | Source::Script) {
+                if matches!(request.source, Source::Monitor(_) | Source::Address | Source::Output(_) | Source::Script) {
                     match &result {
                         Ok(_) => self.stats.add(elapsed.as_secs_f64() * 1000.0),
                         // Adreses pārbaudē klusums var būt tieši tas, ko gaida.
@@ -1528,6 +1540,49 @@ mod tests {
             click(&mut w, "THM-V6");
         }
         w
+    }
+
+    /// Izejas modulim kartītē ir poga "Ierakstīt"; sensoriem tās nav.
+    #[test]
+    fn output_is_written_from_its_card() {
+        let mut w = window(Settings { tab: Tab::Sensors, sensor_interval: 0.3, ..Default::default() });
+        w.state_mut().add_sensor(&Profile { id: 2, ..Profile::thm_v6() });
+        (0..3).for_each(|_| w.step());
+        assert_eq!(w.query_all_by_label("Ierakstīt").count(), 0);
+        w.state_mut().import_profiles(&["profiles/N4DAC02.json".into()]);
+        let module = w.state().settings.profiles.last().unwrap().clone();
+        let key = w.state_mut().add_sensor(&Profile { id: 6, ..module });
+        (0..3).for_each(|_| w.step());
+        assert_eq!(w.get_all_by_label("Ierakstīt").count(), 2);
+        let written = |w: &Harness<'static, App>| -> Vec<String> {
+            let lines = w.state().traffic.iter().filter(|l| l.contains("TX  06 06"));
+            lines.map(|l| l.split("TX  ").nth(1).unwrap()[..17].to_string()).collect()
+        };
+        // Vērtības izvēle vien ierīcē neko nemaina.
+        w.state_mut().sensors.outputs.insert((key, 1), 7.5);
+        (0..5).for_each(|_| w.step());
+        assert!(written(&w).is_empty());
+        w.get_all_by_label("Ierakstīt").nth(1).unwrap().click();
+        w.step();
+        // Pēc ieraksta ierīci nolasa pašu no sevis, arī ja nolasīšana nav ieslēgta.
+        wait(&mut w, |app| app.sensors.log_len() == 1);
+        assert_eq!(written(&w), ["06 06 00 01 02 EE"]);
+        w.get_by_label("7.5 V");
+        w.get_by_label("Ierīce apstiprināja ierakstīšanu.");
+        // Strādā arī tad, kad sensorus lasa visu laiku.
+        click(&mut w, "Sākt visus");
+        wait(&mut w, |app| app.sensors.log_len() >= 3);
+        w.state_mut().sensors.outputs.insert((key, 0), 3.3);
+        wait(&mut w, |app| app.can_send());
+        w.get_all_by_label("Ierakstīt").next().unwrap().click();
+        w.step();
+        wait(&mut w, |app| app.traffic.iter().any(|l| l.contains("TX  06 06 00 00 01 4A")));
+        let before = w.state().sensors.log_len();
+        wait(&mut w, |app| app.sensors.log_len() >= before + 3);
+        w.get_by_label("3.3 V");
+        // Robežas un vērtība pārdzīvo programmas aizvēršanu.
+        let back = eframe_round_trip(&w.state().settings);
+        assert_eq!(back.sensors[1].profile.rows[1].write, Some((0.1, 10.0)));
     }
 
     #[test]

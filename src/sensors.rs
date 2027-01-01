@@ -156,10 +156,13 @@ pub struct State {
     script_log: VecDeque<String>,
     /// Atvērtie grafiki: sensors un vērtības kārtas numurs.
     charts: HashSet<(u32, usize)>,
-    /// Kā beidzās pēdējā adreses maiņa; paliek kartītē, jo apakšējo rindu pārraksta nākamais nolasījums.
     /// Nospiesta poga "Ierakstīt sensorā"; sāk pēc kartīšu uzzīmēšanas, kad sensoru saraksts ir vietā.
     start_address: Option<AddressForm>,
-    pub address_result: Option<(u32, Result<String, String>)>,
+    /// Kā beidzās pēdējā adreses maiņa vai izejas ieraksts; paliek kartītē, jo apakšējo rindu
+    /// pārraksta nākamais nolasījums.
+    pub card_result: Option<(u32, Result<String, String>)>,
+    /// Kartītē izvēlētā, vēl neierakstītā izejas vērtība: sensors un rinda.
+    pub outputs: HashMap<(u32, usize), f64>,
     /// Augstākās augšējās daļas augstums iepriekšējā reizē, lai visas ir vienādas.
     top_height: f32,
     #[cfg(test)]
@@ -436,8 +439,16 @@ impl App {
                 let key = self.sensors.change.as_ref().map(|c| c.form.key);
                 self.change_reply(response, silent, result);
                 if let Some(key) = key.filter(|_| self.sensors.change.is_none()) {
-                    self.sensors.address_result = Some((key, self.status.clone()));
+                    self.sensors.card_result = Some((key, self.status.clone()));
                 }
+            }
+            Source::Output(key) => {
+                // Ierakstīto uzreiz nolasa, lai kartītē ir tas, ko tiešām rāda ierīce.
+                if result.is_ok() {
+                    self.sensors.once.push_back(key);
+                }
+                self.status = result.map(|_| t("status_written"));
+                self.sensors.card_result = Some((key, self.status.clone()));
             }
             Source::Script => self.script_reply(result, silent),
             _ => {}
@@ -535,7 +546,7 @@ impl App {
         let phase = if self.settings.port.name == SIMULATOR { Phase::Old } else { Phase::Free };
         self.status = Ok(t("address_working"));
         self.sensors.form = None;
-        self.sensors.address_result = None;
+        self.sensors.card_result = None;
         let own = self.sensor(form.key).map_or(0, |s| s.profile.id);
         let others = self.settings.sensors.iter().filter(|s| s.key != form.key && s.profile.id != own);
         let others = others.map(|s| s.key).collect();
@@ -575,7 +586,7 @@ impl App {
         }
         if let Err(error) = self.read_sensor(&profile, Source::Address) {
             self.sensors.change = None;
-            self.sensors.address_result = Some((form.key, Err(error.clone())));
+            self.sensors.card_result = Some((form.key, Err(error.clone())));
             self.status = Err(error);
         }
     }
@@ -925,6 +936,7 @@ impl App {
             sensors.retain(|s| !keys.contains(&s.key));
             self.sensors.live.retain(|key, _| !keys.contains(key));
             self.sensors.charts.retain(|(key, _)| !keys.contains(key));
+            self.sensors.outputs.retain(|(key, _), _| !keys.contains(key));
             for key in keys.iter().map(|key| format!("sensor {key}")) {
                 self.settings.layout.retain(|p| p.key != key);
                 self.settings.tile_zoom.remove(&key);
@@ -1134,6 +1146,9 @@ impl App {
                 None => _ = ui.weak(t("no_results")),
             },
         }
+        for part in parts.iter() {
+            self.output_view(ui, part);
+        }
         if resting {
             ui.colored_label(orange, tf!("sensor_resting", seconds = RETRY.as_secs()));
         }
@@ -1156,7 +1171,7 @@ impl App {
         }
         if self.sensors.change.as_ref().is_some_and(|c| keys.contains(&c.form.key)) {
             ui.colored_label(orange, t("address_working"));
-        } else if let Some((_, result)) = self.sensors.address_result.as_ref().filter(|(k, _)| keys.contains(k)) {
+        } else if let Some((_, result)) = self.sensors.card_result.as_ref().filter(|(k, _)| keys.contains(k)) {
             match result {
                 Ok(text) => ui.colored_label(palette(ui).green, text),
                 Err(text) => ui.colored_label(palette(ui).red, text),
@@ -1181,7 +1196,7 @@ impl App {
             if let Some(register) = sensor.profile.address_register
                 && ui.add_enabled(!busy, Button::new(t("address_change"))).clicked()
             {
-                self.sensors.address_result = None;
+                self.sensors.card_result = None;
                 self.sensors.form = Some(Self::address_form(sensor, register, ids));
             }
             if ui.add_enabled(!locked, Button::new(t("delete"))).clicked() {
@@ -1189,6 +1204,39 @@ impl App {
             }
         });
         action
+    }
+
+    /// Izejas vērtību iestatīšana. Ierīcē neko nemaina, kamēr nav nospiesta poga.
+    fn output_view(&mut self, ui: &mut Ui, sensor: &Sensor) {
+        let (key, p) = (sensor.key, &sensor.profile);
+        for (i, number, name, (low, high)) in p.outputs() {
+            let row = &p.rows[i];
+            // Kamēr cits nav izvēlēts, rāda to, kas ierīcē ir tagad.
+            let now = self.sensors.live.get(&key).and_then(|l| l.values.get(number)?.number);
+            let chosen = self.sensors.outputs.get(&(key, i)).copied().or(now).unwrap_or(low).clamp(low, high);
+            let mut value = chosen;
+            ui.push_id(("output", key, i), |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.weak(name);
+                    let suffix = if row.unit.is_empty() { String::new() } else { format!(" {}", row.unit) };
+                    let step = (row.scale.abs() * 10.0).min(1.0);
+                    amount(ui, "value", &mut value, low..=high, step, &suffix);
+                    if value != chosen {
+                        self.sensors.outputs.insert((key, i), value);
+                    }
+                    let button = ui.add_enabled(self.can_send(), theme::warning(ui, t("output_write")));
+                    let button = button.on_hover_text(tf!("output_limits", min = low, max = high));
+                    if button.clicked() {
+                        self.sensors.card_result = None;
+                        match p.write_frame(i, value) {
+                            Ok(frame) => self.queued = Some((frame, Source::Output(key))),
+                            Err(error) => self.sensors.card_result = Some((key, Err(error))),
+                        }
+                        ui.ctx().request_repaint();
+                    }
+                });
+            });
+        }
     }
 
     /// Ierīces daļas blakus; katru var aizvērt, nospiežot uz nosaukuma.
@@ -1736,12 +1784,81 @@ mod tests {
         let module = app.settings.profiles.last().unwrap();
         assert_eq!((module.name.as_str(), module.address_register), ("PTA8E16", None), "{:?}", app.status);
         assert_eq!(modbus::hex(&module.frame().unwrap()), "01 03 00 00 00 10 44 06");
-        let data = [vec![0, 0xDB, 0xFF, 0x90], vec![0; 26], vec![8, 0x98]].concat();
+        // 3266 ir kanāls bez sensora, -474 ir īsslēgts.
+        let data = [vec![0, 0xDB, 0xFF, 0x90, 0x0C, 0xC2, 0xFE, 0x26], vec![0; 22], vec![8, 0x98]].concat();
         let values: Vec<String> = decode(module, &data).iter().map(|v| format!("{} {} {}", v.name, v.text, v.unit)).collect();
         assert_eq!(values[..2], ["Temperature 1 21.9 °C", "Temperature 2 -11.2 °C"]);
+        assert_eq!(values[2..4], ["Temperature 3 nav sensora °C", "Temperature 4 nav sensora °C"]);
         assert_eq!((values.len(), values[15].as_str()), (16, "Temperature 16 220 °C"));
         let find = modbus::raw_request(&module.commands[2].hex).unwrap();
         assert_eq!(modbus::hex(&find), "FF 03 00 FD 00 01 00 24");
+        // Robežas saglabājas, un min un max tukšos kanālus neņem vērā.
+        let module = module.clone();
+        let saved: Profile = serde_json::from_str(&serde_json::to_string(&module).unwrap()).unwrap();
+        assert_eq!(saved, module);
+        let key = app.add_sensor(&module);
+        for first in [3328u16, 0xFF9D, 0xFE26, 0xFFCB] {
+            let mut data = vec![0x0C, 0xC2].repeat(16);
+            data[..2].copy_from_slice(&first.to_be_bytes());
+            app.store(key, Ok(data), false);
+        }
+        let live = &app.sensors.live[&key];
+        assert_eq!((live.tracks[0].min, live.tracks[0].max, live.tracks[0].points.len()), (-9.9, -5.3, 2));
+        assert!(live.tracks[1].points.is_empty());
+        // B variants mēra līdz 500 °C, tāpēc 326.6 °C tur ir īsta temperatūra.
+        app.import_profiles(&[concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/PTA8E16-B.json").into()]);
+        let b = app.settings.profiles.last().unwrap();
+        assert_eq!((b.name.as_str(), decode(b, &data)[2].text.as_str()), ("PTA8E16-B", "326.6"), "{:?}", app.status);
+        let same = |p: &Profile| (p.frame(), p.commands.iter().map(|c| c.hex.clone()).collect::<Vec<_>>());
+        assert_eq!(same(b), same(&module));
+    }
+
+    /// Izejas moduļi: nolasa to, kas iestatīts, un iestata ar komandām.
+    #[test]
+    fn output_module_profiles_follow_the_manual() {
+        let mut app = App::with_settings(Settings::default(), &egui::Context::default());
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/");
+        app.import_profiles(&[format!("{folder}N4DAC02.json").into(), format!("{folder}N4IOA01.json").into()]);
+        let all = &app.settings.profiles;
+        let (volts, current) = (&all[all.len() - 2], &all[all.len() - 1]);
+        assert_eq!((volts.name.as_str(), current.name.as_str()), ("N4DAC02", "N4IOA01"), "{:?}", app.status);
+        let shown = |p: &Profile, data: &[u8]| decode(p, data).iter().map(|v| format!("{} {}", v.text, v.unit)).collect::<Vec<_>>();
+        assert_eq!(shown(volts, &[0, 0xC8, 1, 0xF4]), ["2 V", "5 V"]);
+        assert_eq!(shown(current, &[3, 0x20]), ["8 mA"]);
+        let code = |p: &Profile, i: usize| modbus::hex(&modbus::raw_request(&p.commands[i].hex).unwrap());
+        assert_eq!(code(volts, 2), "01 06 00 00 01 4A 09 AD"); // piemēri no ražotāja aprakstiem
+        assert_eq!(code(current, 2), "01 06 00 00 04 B0 8A BE");
+        assert_eq!((code(volts, 5), code(current, 4)), ("FF 03 00 0E 00 01 F0 17".into(), "FF 03 00 0E 00 01 F0 17".into()));
+        assert_eq!(modbus::hex(&modbus::write_register(1, 14, 3)), "01 06 00 0E 00 03 A8 08");
+        // Kartītē var ierakstīt tikai robežās, un saglabājot robežas nepazūd.
+        assert_eq!(modbus::hex(&current.write_frame(0, 12.0).unwrap()), "01 06 00 00 04 B0 8A BE");
+        assert_eq!(modbus::hex(&volts.write_frame(1, 4.0).unwrap())[..17], *"01 06 00 01 01 90");
+        assert!(current.write_frame(0, 21.01).is_err() && current.write_frame(0, 0.0).is_err());
+        assert!(volts.write_frame(0, 5.01).is_err() && volts.write_frame(1, 10.0).is_ok());
+        assert!(Profile::thm_v6().outputs().is_empty() && Profile::thm_v6().write_frame(0, 1.0).is_err());
+        let mut mixed = volts.clone();
+        mixed.rows = vec![Row { format: modbus::Format::F32, ..Row::default() }, Row::default(), Row { write: Some((-5.0, 5.0)), ..Row::default() }];
+        mixed.count = 3;
+        let found: Vec<_> = mixed.outputs().iter().map(|o| (o.0, o.1)).collect();
+        assert_eq!(found, [(2, 1)]); // pēc 32 bitu vērtības kārtas numurs atšķiras no reģistra
+        assert_eq!(modbus::hex(&mixed.write_frame(2, -5.0).unwrap())[..17], *"01 06 00 02 FF FB");
+        mixed.address_function = 16;
+        assert_eq!(modbus::hex(&mixed.write_frame(2, -5.0).unwrap())[..26], *"01 10 00 02 00 01 02 FF FB");
+        mixed.function = 4;
+        assert!(mixed.outputs().is_empty() && mixed.write_frame(2, 1.0).is_err());
+        // Katra iestatīšanas komanda raksta to, ko sola nosaukums, un nepārsniedz izejas robežu.
+        for (p, limits) in [(volts, [5.0, 10.0]), (current, [21.0, 21.0])] {
+            assert_eq!((p.address_register, p.address_function), (Some(14), 6));
+            let sets = p.commands.iter().filter(|c| c.name.contains(" set "));
+            assert!(sets.clone().count() >= 3);
+            for c in sets {
+                let f = modbus::raw_request(&c.hex).unwrap();
+                let value = u16::from_be_bytes([f[4], f[5]]) as f64 / 100.0;
+                assert!(f[1] == 6 && value <= limits[f[3] as usize], "{}", c.name);
+                assert!(c.name.contains(&format!(" {value:.2} {}", p.rows[f[3] as usize].unit)), "{}", c.name);
+                assert!(p.rows.len() == 1 || c.name.contains(["O1", "O2"][f[3] as usize]), "{}", c.name);
+            }
+        }
     }
 
     /// Atvienots sensors nedrīkst sabojāt min un grafiku, arī ja profils saglabāts ar vecāku programmu.

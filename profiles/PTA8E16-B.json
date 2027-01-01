@@ -1,0 +1,55 @@
+{
+  "type": "cuk-cuk-modbus-profile",
+  "version": 1,
+  "profile": {
+    "name": "PTA8E16-B",
+    "device": "",
+    "notes": "eletechsup PTA8E16 module, version B (-40 to +500 °C), for 16 PT100 sensors, supply DC 8-30 V, 9600 8N1. Outside this range \"no sensor\" is shown. For version A (up to +220 °C) use PTA8E16.json. The ID (1-63) is set with the DIP switch: 1 = 1, 2 = 2, 3 = 4, 4 = 8, 5 = 16, 6 = 32, add the ones that are ON; switch the power off and on afterwards. Use the command \"PTA8E16 find the ID\" only when this module is alone on the line. Version B is not yet tested on a real module.",
+    "ascii": false,
+    "baud": 9600,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1,
+    "id": 1,
+    "function": 3,
+    "first_register": 0,
+    "offset": 0,
+    "count": 16,
+    "timeout": 2.0,
+    "interval": 2.0,
+    "high_byte_first": true,
+    "high_word_first": true,
+    "rows": [
+      { "format": "I16", "scale": 0.1, "note": "Temperature 1", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 2", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 3", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 4", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 5", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 6", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 7", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 8", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 9", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 10", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 11", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 12", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 13", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 14", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 15", "unit": "°C", "min": -40.0, "max": 500.0 },
+      { "format": "I16", "scale": 0.1, "note": "Temperature 16", "unit": "°C", "min": -40.0, "max": 500.0 }
+    ],
+    "commands": [
+      {
+        "name": "PTA8E16 all temperatures (ID 1)",
+        "hex": "01 03 00 00 00 10"
+      },
+      {
+        "name": "PTA8E16 all resistances, 0.1 ohm (ID 1)",
+        "hex": "01 03 00 20 00 10"
+      },
+      {
+        "name": "PTA8E16 find the ID (only one module)",
+        "hex": "FF 03 00 FD 00 01"
+      }
+    ]
+  }
+}

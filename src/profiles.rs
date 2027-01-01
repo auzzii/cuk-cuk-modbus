@@ -147,7 +147,7 @@ impl Profile {
             scale: 0.1,
             note,
             unit: unit.into(),
-            no_sensor: None,
+            ..Default::default()
         };
         let command = |name: String, hex: &str| ProfileCommand { name, hex: hex.into() };
         Self {
@@ -254,7 +254,8 @@ impl Profile {
             && (0.1..=3600.0).contains(&self.interval)
             && matches!(self.address_function, 6 | 16)
             && self.address_register.is_none_or(|r| (self.offset..=self.offset + 65535).contains(&r))
-            && self.rows.iter().all(|r| r.scale.is_finite());
+            && self.rows.iter().all(|r| r.scale.is_finite() && r.min.unwrap_or(f64::MIN) < r.max.unwrap_or(f64::MAX))
+            && self.rows.iter().all(|r| r.write.is_none() || self.writable(r));
         if !valid {
             return Err(t("error_profile_values"));
         }
@@ -269,6 +270,45 @@ impl Profile {
                 .map_err(|e| format!("{}: {e}", command.name))?;
         }
         Ok(())
+    }
+
+    /// Vai rindas ieraksta robežas ir derīgas. Ierakstīt var tikai 03 reģistros un tikai skaitli.
+    fn writable(&self, row: &Row) -> bool {
+        let number = !matches!(row.format, Format::Hex | Format::Bin) && row.scale != 0.0;
+        number && self.function == 3 && row.write.is_some_and(|(low, high)| low < high && (high - low).is_finite())
+    }
+
+    /// Rindas, kuru vērtību var mainīt no kartītes: rinda, vērtības kārtas numurs, nosaukums un robežas.
+    pub fn outputs(&self) -> Vec<(usize, usize, String, (f64, f64))> {
+        let (mut found, mut i, mut number) = (Vec::new(), 0, 0);
+        while let Some(row) = self.rows.get(i).filter(|_| i < self.count as usize) {
+            if let Some(limits) = row.write.filter(|_| self.writable(row)) {
+                let name = row.note.trim();
+                let name = if name.is_empty() { (self.first_register + i as u32).to_string() } else { name.into() };
+                found.push((i, number, name, limits));
+            }
+            i += row.format.width();
+            number += 1;
+        }
+        found
+    }
+
+    /// Komanda, kas rindā `i` ieraksta `value` (mērvienībās). Ārpus robežām neko neraksta.
+    pub fn write_frame(&self, i: usize, value: f64) -> Result<Vec<u8>, String> {
+        let row = self.rows.get(i).filter(|r| self.writable(r)).ok_or_else(|| t("error_profile_values"))?;
+        let (low, high) = row.write.unwrap_or_default();
+        if !(low..=high).contains(&value) {
+            return Err(tf!("output_limits", min = low, max = high));
+        }
+        let number = value / row.scale;
+        let text = if row.format == Format::F32 { number.to_string() } else { format!("{:.0}", number.round()) };
+        let words = modbus::encode(&text, row.format, self.high_byte_first, self.high_word_first)?;
+        let address = (self.first_register.saturating_sub(self.offset) + i as u32).min(65535) as u16;
+        // Ierīce, kas adresi pieņem tikai ar 16, parasti arī pārējo pieņem tikai ar 16.
+        Ok(match words[..] {
+            [word] if self.address_function != 16 => modbus::write_register(self.id, address, word),
+            _ => modbus::write_registers(self.id, address, &words),
+        })
     }
 
     /// Vai abi ir vienas ierīces profili un tāpēc drīkst lietot vienu ID.
@@ -676,13 +716,13 @@ impl App {
                         ui.end_row();
                     });
                     if !modbus::is_bits(part.function) {
-                        profile_values(ui, part.first_register, part.count, &mut part.rows);
+                        profile_values(ui, part.function, part.first_register, part.count, &mut part.rows);
                     }
                 });
             });
         }
         if p.parts.is_empty() && !modbus::is_bits(p.function) {
-            card(ui, |ui| profile_values(ui, p.first_register, p.count, &mut p.rows));
+            card(ui, |ui| profile_values(ui, p.function, p.first_register, p.count, &mut p.rows));
         }
         card(ui, |ui| profile_commands(ui, p));
         card(ui, |ui| profile_address(ui, p));
@@ -833,7 +873,7 @@ fn file_name(name: &str) -> String {
     format!("{}.json", safe.trim().trim_end_matches('.'))
 }
 
-fn profile_values(ui: &mut Ui, first: u32, count: u16, rows: &mut Vec<Row>) {
+fn profile_values(ui: &mut Ui, function: u8, first: u32, count: u16, rows: &mut Vec<Row>) {
     ui.strong(t("results"));
     ui.weak(t("profile_values_hint"));
     let count = count as usize;
@@ -850,6 +890,19 @@ fn profile_values(ui: &mut Ui, first: u32, count: u16, rows: &mut Vec<Row>) {
                 format_arrows(ui, "format", &mut row.format);
                 scale(ui, "scale", &mut row.scale);
                 ui.add(field(&mut row.unit).hint_text(t("unit")).desired_width(60.0));
+                if function != 3 || matches!(row.format, Format::Hex | Format::Bin) {
+                    row.write = None; // tādu vērtību no kartītes ierakstīt nevar
+                    return;
+                }
+                let mut output = row.write.is_some();
+                if ui.checkbox(&mut output, t("output")).on_hover_text(t("output_hint")).changed() {
+                    row.write = output.then_some((0.0, 100.0));
+                }
+                if let Some((low, high)) = &mut row.write {
+                    amount(ui, "low", low, -1e6..=1e6, 1.0, "");
+                    ui.weak("...");
+                    amount(ui, "high", high, -1e6..=1e6, 1.0, "");
+                }
             });
         });
         i += row.format.width();

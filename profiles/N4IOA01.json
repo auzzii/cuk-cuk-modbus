@@ -1,0 +1,50 @@
+{
+  "type": "cuk-cuk-modbus-profile",
+  "version": 1,
+  "profile": {
+    "name": "N4IOA01",
+    "device": "",
+    "notes": "eletechsup N4IOA01 module with one current OUTPUT, 0.50-21.00 mA (0-20 or 4-20 mA). Supply DC 12-25 V, 9600 8N1. Register 0 in 0.01 mA: 1200 = 12.00 mA. The values are what the module is told to put out, it does not measure them. Use the command \"N4IOA01 find the ID\" only when this module is alone on the line. Reading, writing and the ID change work on a real module; the output was not compared with a meter.",
+    "ascii": false,
+    "baud": 9600,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1,
+    "id": 1,
+    "function": 3,
+    "first_register": 0,
+    "offset": 0,
+    "count": 1,
+    "timeout": 2.0,
+    "interval": 2.0,
+    "high_byte_first": true,
+    "high_word_first": true,
+    "rows": [
+      { "format": "U16", "scale": 0.01, "note": "Output current", "unit": "mA", "write": [0.5, 21.0] }
+    ],
+    "commands": [
+      {
+        "name": "N4IOA01 read the output (ID 1)",
+        "hex": "01 03 00 00 00 01"
+      },
+      {
+        "name": "N4IOA01 set 4.00 mA (ID 1)",
+        "hex": "01 06 00 00 01 90"
+      },
+      {
+        "name": "N4IOA01 set 12.00 mA (ID 1)",
+        "hex": "01 06 00 00 04 B0"
+      },
+      {
+        "name": "N4IOA01 set 20.00 mA (ID 1)",
+        "hex": "01 06 00 00 07 D0"
+      },
+      {
+        "name": "N4IOA01 find the ID (only one module)",
+        "hex": "FF 03 00 0E 00 01"
+      }
+    ],
+    "address_register": 14,
+    "address_function": 6
+  }
+}

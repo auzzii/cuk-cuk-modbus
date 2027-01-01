@@ -22,9 +22,14 @@ The program and its built-in manual are in **English, Latvian and German**. More
 
 *A real PTA8E16 module for 16 PT100 sensors, here with two test resistors: [wiring and registers (PDF)](docs/PTA8E16.pdf).*
 
+![N4DAC02 and N4IOA01 output modules](docs/n4-modules.jpg)
+
+*Two output modules: N4DAC02 gives 0–5 V and 0–10 V ([PDF](docs/N4DAC02.pdf)), N4IOA01 gives 4–20 mA ([PDF](docs/N4IOA01.pdf)).*
+
 ## What it does
 
 - **Sensors:** reads several devices on one line, with live values, charts and history.
+- **Outputs:** sets the voltage or current of an output module from its card, within the limits of the profile.
 - **ID search:** calls IDs 1 to 247 and shows what answers.
 - **Read and write:** registers and coils (functions 1 to 6, 15 and 16), 16 and 32 bit values, byte and word order.
 - **Builder:** assembles a command, explains every byte and sends saved commands in order.
@@ -58,9 +63,12 @@ The full manual is in the tab **About**.
 | `FLM.json` | Heat pump | **Not yet** |
 | `DTSU666.json` | CHINT DTSU666 three-phase energy meter | **Not yet** |
 | `R4DCB08.json` | Module for 8 DS18B20 temperature sensors ([description, PDF](docs/R4DCB08.pdf)) | Yes, except temperatures below zero |
-| `PTA8E16.json` | eletechsup PTA8E16 module for 16 PT100 temperature sensors ([description, PDF](docs/PTA8E16.pdf)) | **Not yet with a PT100**, only with 100 Ω resistors on two channels; empty channels show about 330 °C |
+| `PTA8E16.json` | eletechsup PTA8E16 module for 16 PT100 temperature sensors ([description, PDF](docs/PTA8E16.pdf)) | **Not yet with a PT100**, only with 100 Ω resistors on two channels. For version A, −40 to +220 °C |
+| `PTA8E16-B.json` | The same module, version B, −40 to +500 °C | **Not yet** |
+| `N4DAC02.json` | eletechsup N4DAC02 module with 0–5 V and 0–10 V outputs ([description, PDF](docs/N4DAC02.pdf)) | Yes; the voltage was not measured with a meter |
+| `N4IOA01.json` | eletechsup N4IOA01 module with a 4–20 mA output ([description, PDF](docs/N4IOA01.pdf)) | Yes; the current was not measured with a meter |
 
-THM-V6 is built in. For the others press **Import...** in the tab **Profiles** and choose the file. The files are in the [profiles](profiles) folder here and next to the installed program. `PTA8E16.json` was added after version 0.1.1, so download it from here.
+THM-V6 is built in. For the others press **Import...** in the tab **Profiles** and choose the file. The files are in the [profiles](profiles) folder here and next to the installed program. Setting outputs from the card needs version 0.1.2 or newer.
 
 Writing coils (functions 5 and 15), scripts and Modbus ASCII have been tested only with the simulator and automatic tests.
 
